@@ -7,17 +7,17 @@
 ## Done
 - Saved project brief to `docs/BRIEF.md`.
 - Initialized git (`main` + `week-01`), remote `origin` set, `.gitignore` ignores `.env`/secrets.
-- Created folder structure from BRIEF section 11 and core docs (`PROGRESS.md`, `DECISIONS.md`, `SECURITY.md`, `RESEARCH.md`).
-- Added FastAPI backend skeleton (`backend/app/main.py` with `/` and `/health`), provider interfaces (`backend/app/providers/interfaces.py`), pytest test (`backend/tests/test_health.py`), `pyproject.toml`, `requirements*.txt`, and arm64 non-root `Dockerfile`.
-- Verified backend syntax (`py_compile`) and lint (`ruff check backend` passed).
+- Created folder structure (BRIEF section 11) and core docs (`PROGRESS.md`, `DECISIONS.md`, `SECURITY.md`, `RESEARCH.md`).
+- Added FastAPI backend (`/` + `/health`), provider interfaces, pytest test, arm64 Dockerfile (`ruff check` passed).
+- Added React + TS + Vite + Tailwind frontend (`App.tsx` checks `/health`, links to `/docs`), Vitest test (`App.test.tsx`), and arm64 `Dockerfile`.
 
 ## Half-done
-- Week 1 tasks remaining: frontend, `docker-compose.yml`, CI workflow, `ARCHITECTURE.md`, `ROADMAP.md`, `README.md`.
+- Week 1 tasks remaining: `docker-compose.yml`, GitHub Actions CI, `ARCHITECTURE.md`, `ROADMAP.md`, `README.md`.
 
 ## Exact next step
-- Create React + TypeScript + Vite + Tailwind frontend skeleton and Dockerfile.
+- Add `docker-compose.yml` starting Postgres, Redis, backend, and frontend (arm64, under ~3 GB RAM total).
 
 ## How to run
 - `ruff check backend` (passes locally).
-- `pytest` needs `pip install -r backend/requirements-dev.txt` (runs in CI and inside Docker once OrbStack is installed).
+- Frontend tests/build (`npm install && npm test && npm run build`) run in CI or Docker (not run yet inside sandbox with no network).
 - Host prerequisites still missing: OrbStack, `gitleaks`, `gh`.
