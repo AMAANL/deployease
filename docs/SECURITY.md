@@ -30,6 +30,33 @@ A **threat model** is simply a checklist of: *what we protect, who might attack 
 | **No visibility into attacks** | Silent failed logins / role changes | `audit_events` logs `signup`, `login_success`, `login_failed`, `account_locked`, `logout`, `role_change`. |
 | **Email enumeration** | Checking which emails exist | Generic `"Invalid email or password."` error on login failures. |
 
+## Container hardening (Week 6 — L1 Defaults)
+
+Every deployed app container is started by `DockerRuntime` (`backend/app/providers/docker_runtime.py`) with these flags:
+
+| Flag | Plain-language analogy | Attack it stops |
+|---|---|---|
+| `--user 10001:10001` | Giving a guest a regular key, not the master key | Stops code inside the container from running as `root`. |
+| `--read-only` | Laminating the instruction manual | Stops attackers from rewriting app binaries or planting persistent malware on disk. |
+| `--tmpfs /tmp:rw,noexec,nosuid,size=64m` | A tiny whiteboard that wipes clean on restart | Lets normal apps write temporary files while blocking attackers from executing scripts out of `/tmp` or filling the disk. |
+| `--cap-drop ALL` | Removing every special tool from the toolbox | Blocks low-level kernel tricks (`NET_RAW`, `SYS_ADMIN`, `SYS_PTRACE`). |
+| `--security-opt no-new-privileges:true` | Banning sneaky badge upgrades | Stops `setuid` binaries inside the container from gaining extra permissions. |
+| Default **seccomp** profile | A bouncer with a strict list of allowed moves | Blocks dangerous Linux system calls without turning seccomp off (`unconfined` is never used). |
+| `--memory` + equal `--memory-swap` | Putting a hard ceiling on how much RAM a table can hog | Stops memory-hog apps from crashing the host laptop (OOM-killed cleanly). |
+| `--cpus` | Capping how many slices of CPU one app can take | Stops a single app from starving every other app or the dashboard. |
+| `--pids-limit 64` | Limiting how many helpers one app can spawn | Stops **fork bombs** from freezing the machine. |
+| `--network deployease-app-<slug>` | Giving each tenant their own locked apartment | Isolates app traffic from the platform database and other tenants. |
+| No `docker.sock` / no host mounts | No spare keys to the building | Stops an app from controlling Docker or reading host files. |
+
+### Hostile test #1 (fork bomb & memory hog)
+Located at `benchmarks/hostile/fork-bomb-and-oom/`. Build and run inside the exact L1 limits to verify containment:
+```bash
+docker build -t deployease-hostile-1 benchmarks/hostile/fork-bomb-and-oom
+docker run --rm --user 10001:10001 --read-only --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 64 --memory 256m --memory-swap 256m deployease-hostile-1 python attack.py fork
+docker run --rm --user 10001:10001 --read-only --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 64 --memory 256m --memory-swap 256m deployease-hostile-1 python attack.py memory
+```
+Expected result: `fork` prints `[contained] fork blocked after ... children`, and `memory` is terminated by the kernel OOM killer (exit code `137`) without freezing your Mac.
+
 ## Planned Defense-in-Depth Layers (from BRIEF section 5)
 1. Isolation ladder (L1 hardened container → L2 gVisor → L3 microVM on Linux VM in Week 19).
 2. Sandboxed builds (no Docker socket, no host mounts, no registry creds).

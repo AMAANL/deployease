@@ -16,9 +16,11 @@ from app.auth import get_current_user
 from app.config import BUILD_QUEUE_KEY, LOG_CHANNEL_PREFIX, REDIS_URL
 from app.db import SessionLocal, get_db
 from app.models import Deployment, Project, User
+from app.providers.docker_runtime import DockerRuntime
 from app.security import decode_token
 
 deployments_router = APIRouter(prefix="/api", tags=["deployments"])
+runtime = DockerRuntime()
 
 
 class DeploymentOut(BaseModel):
@@ -105,6 +107,58 @@ def get_deployment(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deployment not found.")
     _get_owned_project(db, deployment.project_id, user)
     return DeploymentOut.model_validate(deployment)
+
+
+@deployments_router.get("/deployments/{deployment_id}/runtime-logs")
+def get_runtime_logs(
+    deployment_id: str,
+    tail: int = 100,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, list[str]]:
+    deployment = db.get(Deployment, deployment_id)
+    if deployment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deployment not found.")
+    _get_owned_project(db, deployment.project_id, user)
+    if not deployment.container_id:
+        return {"lines": ["[deployease] No running container for this deployment yet."]}
+    return {"lines": runtime.logs(deployment.container_id, tail=min(max(tail, 1), 500))}
+
+
+@deployments_router.post("/deployments/{deployment_id}/stop")
+def stop_deployment(
+    deployment_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    deployment = db.get(Deployment, deployment_id)
+    if deployment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deployment not found.")
+    project = _get_owned_project(db, deployment.project_id, user)
+    if deployment.container_id:
+        runtime.stop(deployment.container_id)
+    deployment.status = "stopped"
+    project.status = "stopped"
+    db.commit()
+    return {"status": "stopped"}
+
+
+@deployments_router.post("/deployments/{deployment_id}/restart")
+def restart_deployment(
+    deployment_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    deployment = db.get(Deployment, deployment_id)
+    if deployment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deployment not found.")
+    project = _get_owned_project(db, deployment.project_id, user)
+    if deployment.container_id:
+        result = runtime.restart(deployment.container_id)
+        deployment.status = "running" if result.state == "awake" else "failed"
+        project.status = deployment.status
+        db.commit()
+    return {"status": deployment.status}
 
 
 @deployments_router.websocket("/ws/deployments/{deployment_id}/logs")

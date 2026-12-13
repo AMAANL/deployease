@@ -143,6 +143,7 @@ function Workspace() {
         {view.kind === "detail" && selectedProject && (
           <ProjectDetailPage
             project={selectedProject}
+            token={token}
             onBack={() => setView({ kind: "list" })}
             onDelete={handleDelete}
           />

@@ -31,6 +31,22 @@ export interface Quota {
   max_projects: number;
 }
 
+export interface Deployment {
+  id: string;
+  project_id: string;
+  status: string;
+  framework: string | null;
+  port: number;
+  image_ref: string | null;
+  secret_findings_count: number;
+  container_id: string | null;
+  live_url: string | null;
+  build_logs: string;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
