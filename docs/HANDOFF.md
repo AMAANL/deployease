@@ -1,27 +1,25 @@
 # DeployEase — Handoff (keep under 60 lines)
 
-**Updated:** 2026-12-13 (Week 1)
-**Branch:** `week-01`
+**Updated:** 2026-12-13 (Week 2)
+**Branch:** `week-02`
 **Stack note:** macOS arm64 (M2), 8 GB RAM, 28 GB free disk, no `/dev/kvm`.
 
-## Done
-- Saved project brief to `docs/BRIEF.md`.
-- Initialized git (`main` + `week-01`), remote `origin` set to `https://github.com/AMAANL/deployease.git`, `.gitignore` ignores `.env` (verified with `git check-ignore`).
-- Created folder structure (BRIEF section 11) and docs: `PROGRESS.md`, `DECISIONS.md`, `SECURITY.md`, `RESEARCH.md`, `ARCHITECTURE.md` (Mermaid + 4 provider interfaces), `ROADMAP.md` (24 weeks).
-- Added FastAPI backend (`/` + `/health`), `RuntimeProvider`/`LLMProvider`/`StorageProvider`/`DnsProvider` interfaces, pytest test, arm64 non-root Dockerfile (`ruff check` passed).
-- Added React + TS + Vite + Tailwind frontend (`App.tsx` + `App.test.tsx`), arm64 Dockerfile.
-- Added `docker-compose.yml` (Postgres 16, Redis 7, backend, frontend; all arm64, ~1.9 GB RAM cap) and `README.md`.
-- Added `.github/workflows/ci.yml` (backend ruff+pytest, frontend tsc+vitest+build, gitleaks). Both YAML files validated.
+## Done (Week 2)
+- SQLAlchemy 2.x + Alembic setup (`backend/alembic.ini`, `env.py`, `0001_initial_auth.py`).
+- `users` table (Argon2 hashing, roles `user`/`admin`, failed attempts, lockout, `token_version`) and `audit_events` table.
+- Auth API (`/api/auth/signup`, `/login`, `/refresh`, `/logout`, `/me`) with `HttpOnly` refresh cookie, rate limiting, lockout, and generic failure errors.
+- Admin API (`/api/admin/audit-events`, `/api/admin/users/{id}/role`) with role check and audit logging.
+- Frontend auth gate (`AuthContext.tsx`, `AuthPage.tsx`, protected home in `App.tsx`, updated `App.test.tsx`).
+- Tests in `backend/tests/test_auth.py` (happy path, wrong password + lockout, rate limit, role check, SQLi attempt).
+- Threat model v0 written in `docs/SECURITY.md`.
+- Verified: `ruff check backend` passed, `py_compile` passed, `gitleaks detect --no-git` found no leaks.
 
-## Half-done (waiting on you)
-- Install **OrbStack**, **`gitleaks`**, and **`gh`** on your Mac.
-- Run `docker compose up --build` and verify `http://localhost:5173` and `http://localhost:8000/docs`.
-- Push `week-01` to GitHub to trigger CI and verify green.
-- Confirm: (a) Student Pack status (Q5 in `DECISIONS.md` D6), (b) approval of `docs/ROADMAP.md`.
+## Half-done
+- Live test execution inside Docker/CI (`pytest`, `npm test`, `alembic upgrade head`) pending user run/push.
 
 ## Exact next step
-- After OrbStack is installed and CI is green on `week-01`, merge `week-01` into `main` and begin **Week 2** (SQLAlchemy + Alembic, sign-up/login, projects CRUD).
+- Start **Week 3** on branch `week-03`: `projects` + `quotas` tables, SSRF-safe GitHub URL validation, seed script, design system, sidebar, New Project 3-step wizard, and project detail page.
 
 ## How to run
 - `docker compose up --build`
-- Frontend: `http://localhost:5173` | API docs: `http://localhost:8000/docs` | Health: `http://localhost:8000/health`
+- Tests in Docker/CI: `cd backend && pytest -q` and `cd frontend && npm test`.

@@ -2,8 +2,8 @@
 
 See [ROADMAP.md](./ROADMAP.md) for details on each week.
 
-- [ ] **Week 1:** Running skeleton, folder structure, Docker Compose, CI, architecture & roadmap docs
-- [ ] **Week 2:** Auth (sign-up/login), database schema + Alembic migrations, projects CRUD
+- [x] **Week 1:** Running skeleton, folder structure, Docker Compose, CI, architecture & roadmap docs
+- [x] **Week 2:** Auth (sign-up/login), database schema + Alembic migrations, roles, rate limiting, lockout, audit log, threat model v0
 - [ ] **Week 3:** GitHub/ZIP ingestion, framework auto-detect, build job queue (Redis + worker)
 - [ ] **Week 4:** Sandboxed builds (Dockerfile fallback + Buildpacks arm64 check), local registry, live build logs via WebSocket
 - [ ] **Week 5:** Traefik routing, unique local URLs (`localtest.me`), deployment history, start/stop/redeploy/rollback

@@ -26,3 +26,5 @@ frontend/dist/
 # Local data / docker volumes
 data/
 tmp/
+*.db
+*.sqlite3

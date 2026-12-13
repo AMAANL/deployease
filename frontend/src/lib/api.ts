@@ -1,0 +1,48 @@
+export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+export interface User {
+  id: string;
+  email: string;
+  role: "user" | "admin";
+  created_at: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+  token?: string | null
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+  });
+  if (!res.ok) {
+    let message = "Something went wrong. Please try again.";
+    try {
+      const data = await res.json();
+      if (typeof data.detail === "string") {
+        message = data.detail;
+      } else if (Array.isArray(data.detail) && data.detail[0]?.msg) {
+        message = data.detail[0].msg;
+      }
+    } catch {
+      // Keep default friendly message
+    }
+    throw new Error(message);
+  }
+  return res.json() as Promise<T>;
+}
