@@ -1,0 +1,28 @@
+# DeployEase — 24-Week Progress Checklist
+
+See [ROADMAP.md](./ROADMAP.md) for details on each week.
+
+- [ ] **Week 1:** Running skeleton, folder structure, Docker Compose, CI, architecture & roadmap docs
+- [ ] **Week 2:** Auth (sign-up/login), database schema + Alembic migrations, projects CRUD
+- [ ] **Week 3:** GitHub/ZIP ingestion, framework auto-detect, build job queue (Redis + worker)
+- [ ] **Week 4:** Sandboxed builds (Dockerfile fallback + Buildpacks arm64 check), local registry, live build logs via WebSocket
+- [ ] **Week 5:** Traefik routing, unique local URLs (`localtest.me`), deployment history, start/stop/redeploy/rollback
+- [ ] **Week 6:** Encrypted env vars, runtime logs, resource limits, secret redaction
+- [ ] **Week 7:** L1 hardened containers (rootless, seccomp, cap-drop, read-only FS, PID/CPU/RAM limits)
+- [ ] **Week 8:** Network isolation, deny-by-default egress, SSRF/metadata blocking, audit log
+- [ ] **Week 9:** Supply chain (Trivy, Syft SBOM, gitleaks repo scan, Security Score A–F v1)
+- [ ] **Week 10:** DeployBot Tier 0 (beginner failure rule catalogue + read-only tools)
+- [ ] **Week 11:** DeployBot Tier 1 (log preprocessing, strict JSON, evidence check, Gemini opt-in / Ollama interface)
+- [ ] **Week 12:** DeployBot prompt-injection defenses + **lock primary research focus**
+- [ ] **Week 13:** Idle start v1 (Awake → Frozen → Stopped ladder + activator proxy + wake page)
+- [ ] **Week 14:** Idle start v2 (smart/adaptive timeout + health-probe exclusion + metrics)
+- [ ] **Week 15:** Beginner dashboard v1 (traffic light, plain-language metrics, timeline, "What should I do?" cards)
+- [ ] **Week 16:** Kubernetes (`RuntimeProvider` for k3s on demand), webhooks auto-deploy, preview deploys
+- [ ] **Week 17:** One-click DB add-ons, quotas, abuse controls (miner heuristics), admin panel
+- [ ] **Week 18:** Free-cloud demo deployment (Azure/Oracle + Neon + Cloudflare Tunnel/HTTPS) **[VERIFY tiers]**
+- [ ] **Week 19:** Linux VM isolation tests (L2 gVisor / L3 microVM if `/dev/kvm`) + hostile-app suite (E3)
+- [ ] **Week 20:** Injection benchmark suite (E7) + DeployBot accuracy/cost evaluation (E6)
+- [ ] **Week 21:** Idle start & autoscaling benchmarks (E1, E2) + build time benchmark (E4)
+- [ ] **Week 22:** 30+ repo deploy-success study & taxonomy (E5) + beginner usability study (E8)
+- [ ] **Week 23:** Polish, bug fixes, docs, demo video/screenshots, security audit
+- [ ] **Week 24:** Final report/paper draft, reproduce-from-scratch check, release v1.0

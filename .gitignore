@@ -1,0 +1,28 @@
+# Secrets & environment files (never commit real secrets)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+*.log
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+
+# Local data / docker volumes
+data/
+tmp/
