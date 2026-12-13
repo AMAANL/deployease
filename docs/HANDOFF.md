@@ -10,14 +10,15 @@
 - Created folder structure (BRIEF section 11) and core docs (`PROGRESS.md`, `DECISIONS.md`, `SECURITY.md`, `RESEARCH.md`).
 - Added FastAPI backend (`/` + `/health`), provider interfaces, pytest test, arm64 Dockerfile (`ruff check` passed).
 - Added React + TS + Vite + Tailwind frontend, Vitest test, arm64 Dockerfile.
-- Added `docker-compose.yml` (Postgres 16, Redis 7, backend, frontend; all arm64, hard cap ~1.9 GB RAM) and `.dockerignore` files.
+- Added `docker-compose.yml` (Postgres 16, Redis 7, backend, frontend; all arm64, ~1.9 GB RAM cap).
+- Added GitHub Actions CI (`.github/workflows/ci.yml`: backend ruff+pytest, frontend tsc+vitest+build, gitleaks).
 
 ## Half-done
-- Week 1 tasks remaining: GitHub Actions CI, `ARCHITECTURE.md`, `ROADMAP.md`, `README.md`.
+- Week 1 tasks remaining: `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `README.md`.
 
 ## Exact next step
-- Add `.github/workflows/ci.yml` running backend lint/tests, frontend lint/tests/build, and gitleaks secret scan on every push.
+- Write `docs/ARCHITECTURE.md` (Mermaid diagram + plain-language component & provider explanations) and `docs/ROADMAP.md` (24-week plan mapped to BRIEF).
 
 ## How to run
-- Once OrbStack is installed: `docker compose up --build` (frontend: `http://localhost:5173`, API docs: `http://localhost:8000/docs`).
-- Not yet run locally because `docker` is not installed on this Mac yet.
+- `docker compose up --build` (once OrbStack is installed).
+- CI runs automatically when pushed to GitHub.
