@@ -9,15 +9,15 @@
 - Initialized git (`main` + `week-01`), remote `origin` set, `.gitignore` ignores `.env`/secrets.
 - Created folder structure (BRIEF section 11) and core docs (`PROGRESS.md`, `DECISIONS.md`, `SECURITY.md`, `RESEARCH.md`).
 - Added FastAPI backend (`/` + `/health`), provider interfaces, pytest test, arm64 Dockerfile (`ruff check` passed).
-- Added React + TS + Vite + Tailwind frontend (`App.tsx` checks `/health`, links to `/docs`), Vitest test (`App.test.tsx`), and arm64 `Dockerfile`.
+- Added React + TS + Vite + Tailwind frontend, Vitest test, arm64 Dockerfile.
+- Added `docker-compose.yml` (Postgres 16, Redis 7, backend, frontend; all arm64, hard cap ~1.9 GB RAM) and `.dockerignore` files.
 
 ## Half-done
-- Week 1 tasks remaining: `docker-compose.yml`, GitHub Actions CI, `ARCHITECTURE.md`, `ROADMAP.md`, `README.md`.
+- Week 1 tasks remaining: GitHub Actions CI, `ARCHITECTURE.md`, `ROADMAP.md`, `README.md`.
 
 ## Exact next step
-- Add `docker-compose.yml` starting Postgres, Redis, backend, and frontend (arm64, under ~3 GB RAM total).
+- Add `.github/workflows/ci.yml` running backend lint/tests, frontend lint/tests/build, and gitleaks secret scan on every push.
 
 ## How to run
-- `ruff check backend` (passes locally).
-- Frontend tests/build (`npm install && npm test && npm run build`) run in CI or Docker (not run yet inside sandbox with no network).
-- Host prerequisites still missing: OrbStack, `gitleaks`, `gh`.
+- Once OrbStack is installed: `docker compose up --build` (frontend: `http://localhost:5173`, API docs: `http://localhost:8000/docs`).
+- Not yet run locally because `docker` is not installed on this Mac yet.
