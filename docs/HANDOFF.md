@@ -12,13 +12,14 @@
 - Added React + TS + Vite + Tailwind frontend, Vitest test, arm64 Dockerfile.
 - Added `docker-compose.yml` (Postgres 16, Redis 7, backend, frontend; all arm64, ~1.9 GB RAM cap).
 - Added GitHub Actions CI (`.github/workflows/ci.yml`: backend ruff+pytest, frontend tsc+vitest+build, gitleaks).
+- Wrote `docs/ARCHITECTURE.md` (Mermaid diagram + plain-language components & 4 provider interfaces) and `docs/ROADMAP.md` (24 weeks mapped to BRIEF).
 
 ## Half-done
-- Week 1 tasks remaining: `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `README.md`.
+- `README.md` quickstart and final Week 1 check.
 
 ## Exact next step
-- Write `docs/ARCHITECTURE.md` (Mermaid diagram + plain-language component & provider explanations) and `docs/ROADMAP.md` (24-week plan mapped to BRIEF).
+- Write `README.md` with fresh-clone steps, run final local checks, update `PROGRESS.md` & `HANDOFF.md`, and report to user (including missing OrbStack/`gitleaks`/`gh`).
 
 ## How to run
 - `docker compose up --build` (once OrbStack is installed).
-- CI runs automatically when pushed to GitHub.
+- Frontend: `http://localhost:5173` | API docs: `http://localhost:8000/docs`.
