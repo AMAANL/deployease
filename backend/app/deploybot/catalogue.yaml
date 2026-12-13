@@ -1,0 +1,276 @@
+# DeployBot Tier 0 — Rule catalogue of common beginner deployment failures.
+# Each entry matches build or runtime logs with zero LLM calls (instant, free, deterministic).
+
+rules:
+  - id: missing-start-script
+    title: Missing start script
+    pattern: "(Missing script: [\"']?start[\"']?|npm ERR! missing script: start|no start script)"
+    plain_explanation: Node.js looked for a "start" command in package.json, but none was defined.
+    fix_steps:
+      - Open package.json in your project.
+      - 'Add `"start": "node server.js"` (or your entry file) inside `"scripts"`.'
+      - Push the change and click Redeploy.
+    severity: high
+
+  - id: node-module-not-found
+    title: Node module not found
+    pattern: "(Cannot find module '[^']+'|ERR_MODULE_NOT_FOUND)"
+    plain_explanation: Your app tried to import a JavaScript package that was not installed.
+    fix_steps:
+      - Check the exact package name in the error line.
+      - Run `npm install <package-name>` locally so it is saved in package.json.
+      - Commit package.json and package-lock.json, then Redeploy.
+    severity: high
+
+  - id: python-module-not-found
+    title: Python package missing
+    pattern: "(ModuleNotFoundError: No module named '[^']+'|ImportError: No module named)"
+    plain_explanation: Python tried to import a library that is missing from requirements.txt.
+    fix_steps:
+      - Add the missing package name to requirements.txt.
+      - Confirm the spelling matches the PyPI package name.
+      - Push and click Redeploy.
+    severity: high
+
+  - id: wrong-port-binding
+    title: App listening on wrong port or localhost
+    pattern: "(Listening on (127\\.0\\.0\\.1|localhost)|wrong port|connection reset by peer|bad gateway)"
+    plain_explanation: Your app is listening only inside its own container (localhost) or on a different port than DeployEase routes to.
+    fix_steps:
+      - Bind your server to host `0.0.0.0` instead of `127.0.0.1` or `localhost`.
+      - Read the port from `process.env.PORT` or `os.getenv("PORT")`.
+      - Push and click Redeploy.
+    severity: high
+
+  - id: port-already-in-use
+    title: Port already in use
+    pattern: "(EADDRINUSE|Address already in use)"
+    plain_explanation: Another process inside the container is already using that network port.
+    fix_steps:
+      - Make sure your app starts only one server process.
+      - Use the port passed via the `PORT` environment variable.
+      - Restart or redeploy the app.
+    severity: medium
+
+  - id: out-of-memory
+    title: Out of memory (OOM)
+    pattern: "(exit code 137|OOMKilled|Killed\\s*$|JavaScript heap out of memory|MemoryError)"
+    plain_explanation: Your app used more RAM than its container memory limit, so the system stopped it safely.
+    fix_steps:
+      - Check if your app loads huge files or leaks memory in a list/cache.
+      - Trim large dependencies or build steps.
+      - Retry after reducing memory usage.
+    severity: critical
+
+  - id: bad-node-version
+    title: Unsupported Node.js version
+    pattern: "(Unsupported engine|EBADENGINE|engine \"node\" is incompatible|requires node)"
+    plain_explanation: Your project asks for a different Node.js version than the one installed in the container.
+    fix_steps:
+      - 'Update the `"engines": { "node": ">=20" }` field in package.json.'
+      - Or set the matching Node base image in your Dockerfile (e.g. `node:22-alpine`).
+      - Push and Redeploy.
+    severity: high
+
+  - id: bad-python-version
+    title: Unsupported Python version
+    pattern: "(Requires-Python|ERROR: Ignored the following versions that require a different python version)"
+    plain_explanation: A dependency needs a newer (or older) Python version than the container image provides.
+    fix_steps:
+      - Check your Dockerfile base image (e.g. `python:3.12-slim`).
+      - Align your package pins with that Python version.
+      - Push and Redeploy.
+    severity: high
+
+  - id: missing-env-var
+    title: Missing environment variable
+    pattern: "(KeyError: '[A-Z0-9_]+'|environment variable .* is (not set|required|missing)|Missing required env)"
+    plain_explanation: Your app expected a secret or config setting that has not been added in DeployEase yet.
+    fix_steps:
+      - Open the Environment Variables panel on this project page.
+      - Add the missing variable name and its value (it is stored encrypted).
+      - Click Redeploy.
+    severity: high
+
+  - id: npm-lockfile-mismatch
+    title: Lockfile out of sync
+    pattern: "(npm ci`? can only install when your package\\.json and package-lock\\.json|lockfile.*out of sync|EUSAGE)"
+    plain_explanation: package.json was updated without updating package-lock.json, so a strict install refused to continue.
+    fix_steps:
+      - Run `npm install` locally to regenerate package-lock.json.
+      - Commit both files together.
+      - Click Redeploy.
+    severity: medium
+
+  - id: pip-dependency-conflict
+    title: Python dependency conflict
+    pattern: "(ResolutionImpossible|Cannot install .* because these package versions have conflicting dependencies)"
+    plain_explanation: Two Python packages require incompatible versions of the same library.
+    fix_steps:
+      - Relax pinned versions in requirements.txt so pip can resolve them.
+      - Test `pip install -r requirements.txt` locally in a fresh venv.
+      - Push and Redeploy.
+    severity: medium
+
+  - id: build-timeout
+    title: Build timed out
+    pattern: "(exceeded \\d+s time limit|build timed out|deadline exceeded)"
+    plain_explanation: The build took longer than the maximum allowed time and was stopped to save resources.
+    fix_steps:
+      - Remove heavy unused dependencies or large assets from the repo.
+      - Use a smaller slim/alpine base image in your Dockerfile.
+      - Click Redeploy.
+    severity: high
+
+  - id: permission-denied
+    title: Permission denied
+    pattern: "(EACCES|PermissionError: \\[Errno 13\\]|permission denied)"
+    plain_explanation: Because apps run as a safe non-root user, your code tried to read or write a folder it does not own.
+    fix_steps:
+      - Write temporary files to `/tmp` instead of `/` or `/app`.
+      - In your Dockerfile, `chown` app directories to your non-root user.
+      - Push and Redeploy.
+    severity: medium
+
+  - id: read-only-filesystem
+    title: Tried writing to read-only filesystem
+    pattern: "(EROFS|Read-only file system)"
+    plain_explanation: For security, the container root disk is read-only. Only `/tmp` is writable.
+    fix_steps:
+      - Point caches, SQLite files, or uploads to `/tmp` or an external database.
+      - Push and Redeploy.
+    severity: medium
+
+  - id: db-connection-refused
+    title: Database connection refused
+    pattern: "(OperationalError.*Connection refused|ECONNREFUSED.*(5432|3306|6379)|could not connect to server)"
+    plain_explanation: Your app tried to reach a database or Redis service that is not running or has the wrong address.
+    fix_steps:
+      - Double-check `DATABASE_URL` / `REDIS_URL` in Environment Variables.
+      - Make sure the database service is healthy and not using `localhost` inside a container.
+      - Redeploy.
+    severity: high
+
+  - id: dns-resolution-failed
+    title: Could not resolve hostname
+    pattern: "(ENOTFOUND|Temporary failure in name resolution|Name or service not known)"
+    plain_explanation: The container could not look up an external website or internal service name.
+    fix_steps:
+      - Check the hostname spelling in your URL or env vars.
+      - If connecting to a service, verify it is on the same network.
+      - Redeploy.
+    severity: medium
+
+  - id: syntax-error-python
+    title: Python syntax error
+    pattern: "(SyntaxError:|IndentationError:)"
+    plain_explanation: There is a typo or indentation mistake in a Python file so it cannot even start.
+    fix_steps:
+      - Open the file and line shown in the log.
+      - Fix the missing colon, bracket, quote, or indentation.
+      - Push and Redeploy.
+    severity: high
+
+  - id: syntax-error-js
+    title: JavaScript or TypeScript syntax error
+    pattern: "(SyntaxError: Unexpected token|TS\\d{4}: error)"
+    plain_explanation: There is a syntax or type error in your JavaScript/TypeScript code.
+    fix_steps:
+      - Run `npm run build` locally to see the exact file and line.
+      - Fix the error, commit, and Redeploy.
+    severity: high
+
+  - id: dockerfile-missing
+    title: Dockerfile not found
+    pattern: "(No Dockerfile found|unable to evaluate symlinks in Dockerfile path|lstat Dockerfile)"
+    plain_explanation: DeployEase could not find a Dockerfile at the root of your repo and Buildpacks was unavailable.
+    fix_steps:
+      - Add a `Dockerfile` at the root of your repository.
+      - Check one of the examples in `sample-apps/`.
+      - Push and Redeploy.
+    severity: high
+
+  - id: docker-tool-missing
+    title: Docker build tool unavailable
+    pattern: "(Build tool not available: docker|docker: not found)"
+    plain_explanation: The worker container does not have the Docker CLI installed yet (expected on local setup until sandboxed builder is added).
+    fix_steps:
+      - Run the worker directly on your laptop where OrbStack/Docker is installed, or check DECISIONS.md D10.
+    severity: high
+
+  - id: docker-base-image-not-found
+    title: Base Docker image not found
+    pattern: "(pull access denied|manifest unknown|repository does not exist)"
+    plain_explanation: The `FROM` image name or tag in your Dockerfile does not exist or is private.
+    fix_steps:
+      - Check the spelling and tag of the `FROM` line in your Dockerfile.
+      - Use a public multi-arch image like `python:3.12-slim` or `node:22-alpine`.
+      - Push and Redeploy.
+    severity: high
+
+  - id: copy-file-not-found
+    title: File missing during Docker COPY
+    pattern: "(COPY failed:|failed to calculate checksum.*not found)"
+    plain_explanation: Your Dockerfile tried to copy a file or folder that is not in the repository (maybe it is in `.gitignore`).
+    fix_steps:
+      - Check the `COPY` line in your Dockerfile.
+      - Confirm the file exists and is committed to git.
+      - Push and Redeploy.
+    severity: medium
+
+  - id: git-clone-failed
+    title: Could not clone GitHub repository
+    pattern: "(Git clone failed:|Repository not found|Remote branch .* not found)"
+    plain_explanation: DeployEase could not download your repo — it may be private, deleted, or the branch name may be wrong.
+    fix_steps:
+      - Verify the repo is public and the URL is spelled right.
+      - Confirm the branch (e.g. `main` vs `master`) exists on GitHub.
+      - Click Redeploy.
+    severity: high
+
+  - id: repo-size-exceeded
+    title: Repository too large
+    pattern: "(exceeds the \\d+ MB size limit)"
+    plain_explanation: Your repository is bigger than the allowed free build limit.
+    fix_steps:
+      - Remove committed `node_modules/`, build folders, or large videos/datasets.
+      - Push and Redeploy.
+    severity: medium
+
+  - id: image-size-exceeded
+    title: Container image too large
+    pattern: "(Image size .* exceeds \\d+ MB limit)"
+    plain_explanation: The built container image grew larger than the allowed disk limit.
+    fix_steps:
+      - Switch to a `-slim` or `-alpine` base image.
+      - Use multi-stage Docker builds so dev tools are excluded from the final image.
+      - Push and Redeploy.
+    severity: medium
+
+  - id: tls-certificate-error
+    title: SSL/TLS certificate error
+    pattern: "(CERTIFICATE_VERIFY_FAILED|UNABLE_TO_VERIFY_LEAF_SIGNATURE|x509: certificate)"
+    plain_explanation: An HTTPS connection failed because the certificate was expired, untrusted, or misconfigured.
+    fix_steps:
+      - Verify the target URL is valid and its certificate is not expired.
+      - Make sure CA certificates are installed in your base image.
+      - Redeploy.
+    severity: medium
+
+  - id: fork-limit-hit
+    title: Process limit reached (possible fork bomb)
+    pattern: "(fork blocked|BlockingIOError: \\[Errno 11\\]|Resource temporarily unavailable)"
+    plain_explanation: The app tried to spawn more processes/threads than the safe container limit (`--pids-limit`).
+    fix_steps:
+      - Check your code for runaway loops that spawn subprocesses or workers.
+      - Limit Gunicorn/Uvicorn worker count to 1–2 for small free containers.
+    severity: critical
+
+  - id: segmentation-fault
+    title: Native crash (segmentation fault)
+    pattern: "(Segmentation fault|exit code 139|SIGSEGV)"
+    plain_explanation: A low-level library inside the app crashed unexpectedly, often from an architecture mismatch (amd64 vs arm64).
+    fix_steps:
+      - Make sure you use `arm64`-compatible base images and packages on Apple Silicon.
+      - Rebuild cleanly without old native binaries committed to git.
+    severity: high

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.config import BUILD_QUEUE_KEY, LOG_CHANNEL_PREFIX, REDIS_URL
 from app.db import SessionLocal, get_db
+from app.deploybot import diagnose_logs
 from app.env_vars import load_project_env_map, load_project_secret_values
 from app.models import Deployment, Project, User
 from app.providers.docker_runtime import DockerRuntime
@@ -122,6 +123,22 @@ def get_deployment(
     item = DeploymentOut.model_validate(deployment)
     item.build_logs = redact_secrets(item.build_logs, secrets)
     return item
+
+
+@deployments_router.get("/deployments/{deployment_id}/diagnosis")
+def get_deployment_diagnosis(
+    deployment_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    deployment = db.get(Deployment, deployment_id)
+    if deployment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deployment not found.")
+    _get_owned_project(db, deployment.project_id, user)
+    secrets = load_project_secret_values(db, deployment.project_id)
+    combined = redact_secrets(deployment.build_logs, secrets)
+    matches = [m.to_dict() for m in diagnose_logs(combined)]
+    return {"tier": 0, "matches": matches}
 
 
 @deployments_router.get("/deployments/{deployment_id}/runtime-logs")

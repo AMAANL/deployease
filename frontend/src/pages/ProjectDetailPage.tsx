@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { DeployBotCard, type DiagnosisMatch } from "../components/DeployBotCard";
 import { LogViewer } from "../components/LogViewer";
 import { Badge, Button, Card } from "../components/ui";
 import { API_URL, apiFetch, type Deployment, type EnvVarMasked, type Project } from "../lib/api";
@@ -19,6 +20,7 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
   const [envValue, setEnvValue] = useState("");
   const [buildLogLines, setBuildLogLines] = useState<string[]>([]);
   const [runtimeLogLines, setRuntimeLogLines] = useState<string[]>([]);
+  const [diagnosis, setDiagnosis] = useState<DiagnosisMatch[]>([]);
   const [deploying, setDeploying] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -34,6 +36,16 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
       setEnvVars(vars);
       if (list[0]?.build_logs) {
         setBuildLogLines(list[0].build_logs.split("\n"));
+      }
+      if (list[0] && (list[0].status === "failed" || list[0].status === "unhealthy")) {
+        const diag = await apiFetch<{ tier: number; matches: DiagnosisMatch[] }>(
+          `/api/deployments/${list[0].id}/diagnosis`,
+          {},
+          token
+        );
+        setDiagnosis(diag.matches);
+      } else {
+        setDiagnosis([]);
       }
     } catch {
       // Keep UI calm when offline in unit tests
@@ -338,6 +350,8 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
           </ul>
         )}
       </Card>
+
+      {diagnosis.length > 0 && <DeployBotCard matches={diagnosis} />}
 
       <LogViewer
         title="Build logs"

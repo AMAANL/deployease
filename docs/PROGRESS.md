@@ -9,7 +9,7 @@ See [ROADMAP.md](./ROADMAP.md) for details on each week.
 - [x] **Week 5:** Redis queue + worker, deployments state machine, Buildpacks/Dockerfile builder, local registry, WebSocket live logs, LogViewer UI
 - [x] **Week 6:** `DockerRuntime` (L1 hardened defaults), Traefik routing (`<slug>.localtest.me`), runtime logs viewer, `SECURITY.md` container hardening, hostile test #1 (fork bomb + OOM)
 - [x] **Week 7:** App lifecycle (start/stop/restart/redeploy/rollback), deployment history, Fernet-encrypted `env_vars` (masked + redacted), crash-loop backoff
-- [ ] **Week 8:** Network isolation, deny-by-default egress, SSRF/metadata blocking, audit log
+- [x] **Week 8:** DeployBot Tier 0 (28-rule `catalogue.yaml`, matcher with evidence lines, `/diagnosis` API, `DeployBotCard` UI, 20-case corpus v1, coverage/accuracy in `RESEARCH.md`)
 - [ ] **Week 9:** Supply chain (Trivy, Syft SBOM, gitleaks repo scan, Security Score A–F v1)
 - [ ] **Week 10:** DeployBot Tier 0 (beginner failure rule catalogue + read-only tools)
 - [ ] **Week 11:** DeployBot Tier 1 (log preprocessing, strict JSON, evidence check, Gemini opt-in / Ollama interface)
