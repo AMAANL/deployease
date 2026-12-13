@@ -1,5 +1,5 @@
 # All base images are official multi-arch (linux/arm64 + linux/amd64).
-# Total memory cap: 512 + 128 + 512 + 768 = 1920 MB (~1.9 GB, well under 3 GB).
+# Total memory cap: 512 + 128 + 128 + 512 + 256 + 768 + 128 = 2432 MB (~2.4 GB, under 3 GB).
 
 services:
   postgres:
@@ -33,6 +33,28 @@ services:
       retries: 10
     mem_limit: 128m
 
+  registry:
+    image: registry:2
+    restart: unless-stopped
+    ports:
+      - "5001:5000"
+    volumes:
+      - registry_data:/var/lib/registry
+    mem_limit: 128m
+
+  traefik:
+    image: traefik:v3.2
+    restart: unless-stopped
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+    ports:
+      - "80:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    mem_limit: 128m
+
   backend:
     build:
       context: ./backend
@@ -56,6 +78,22 @@ services:
       retries: 5
     mem_limit: 512m
 
+  worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://deployease:deployease_local_dev@postgres:5432/deployease}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      LOCAL_REGISTRY: ${LOCAL_REGISTRY:-localhost:5001}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    mem_limit: 256m
+
   frontend:
     build:
       context: ./frontend
@@ -71,3 +109,4 @@ services:
 
 volumes:
   postgres_data:
+  registry_data:

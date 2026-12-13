@@ -24,3 +24,11 @@ CORS_ORIGINS = [
     for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
     if origin.strip()
 ]
+
+REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
+LOCAL_REGISTRY = os.getenv("LOCAL_REGISTRY", "localhost:5001")
+BUILD_TIMEOUT_SECONDS = int(os.getenv("BUILD_TIMEOUT_SECONDS", "300"))
+BUILD_MAX_LOG_BYTES = int(os.getenv("BUILD_MAX_LOG_BYTES", str(256 * 1024)))
+BUILD_MAX_IMAGE_MB = int(os.getenv("BUILD_MAX_IMAGE_MB", "1024"))
+BUILD_QUEUE_KEY = "deployease:build_queue"
+LOG_CHANNEL_PREFIX = "deployease:logs:"

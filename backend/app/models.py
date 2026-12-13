@@ -70,3 +70,23 @@ class Quota(Base):
     )
     max_projects: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Deployment(Base):
+    __tablename__ = "deployments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="queued")
+    framework: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    port: Mapped[int] = mapped_column(Integer, nullable=False, default=8080)
+    image_ref: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    secret_findings_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    container_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    live_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    build_logs: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

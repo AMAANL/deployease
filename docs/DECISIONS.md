@@ -11,3 +11,4 @@
 | D7 | 2026-12-13 | **DeployBot LLM strategy: Tier 0 rules first, Gemini free tier opt-in** | Keeps cost \$0 and privacy high; local Ollama remains supported behind `LLMProvider` for machines with more RAM. |
 | D8 | 2026-12-13 | **Primary research lean: A (prompt-injection-resistant DeployBot)** | Secondary: B (idle ladder). Final lock-in happens in Week 12 after literature review. |
 | D9 | 2026-12-13 | **Secrets hygiene before first commit** | `.gitignore` excludes `.env`/keys; `.env.example` only; `gitleaks` runs in GitHub Actions on every push. |
+| D10 | 2026-12-13 | **Temporary build sandbox limit & CNB arm64 fallback** | Until the full isolated builder (gVisor/microVM) is tested on a Linux VM in Week 19, keep builds restricted to **our own trusted sample apps**. On `arm64`, Dockerfile fallback is used whenever `pack` is missing or lacks an `arm64` builder. |
