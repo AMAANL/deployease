@@ -1,25 +1,23 @@
 # DeployEase — Handoff (keep under 60 lines)
 
-**Updated:** 2026-12-13 (Week 2)
-**Branch:** `week-02`
+**Updated:** 2026-12-13 (Week 3)
+**Branch:** `week-03` (builds on `week-02`, `main` still at green `week-01`)
 **Stack note:** macOS arm64 (M2), 8 GB RAM, 28 GB free disk, no `/dev/kvm`.
 
-## Done (Week 2)
-- SQLAlchemy 2.x + Alembic setup (`backend/alembic.ini`, `env.py`, `0001_initial_auth.py`).
-- `users` table (Argon2 hashing, roles `user`/`admin`, failed attempts, lockout, `token_version`) and `audit_events` table.
-- Auth API (`/api/auth/signup`, `/login`, `/refresh`, `/logout`, `/me`) with `HttpOnly` refresh cookie, rate limiting, lockout, and generic failure errors.
-- Admin API (`/api/admin/audit-events`, `/api/admin/users/{id}/role`) with role check and audit logging.
-- Frontend auth gate (`AuthContext.tsx`, `AuthPage.tsx`, protected home in `App.tsx`, updated `App.test.tsx`).
-- Tests in `backend/tests/test_auth.py` (happy path, wrong password + lockout, rate limit, role check, SQLi attempt).
-- Threat model v0 written in `docs/SECURITY.md`.
-- Verified: `ruff check backend` passed, `py_compile` passed, `gitleaks detect --no-git` found no leaks.
+## Done (Weeks 1–3)
+- **Week 1:** Skeleton, `docker-compose.yml` (~1.9 GB arm64), CI + gitleaks Docker CLI, `ARCHITECTURE.md`, `ROADMAP.md`.
+- **Week 2 (`week-02`):** `users` + `audit_events` + Alembic `0001_initial_auth.py`, Argon2, JWT + `HttpOnly` refresh cookie + `token_version` revocation, RBAC (`user`/`admin`), rate limiting + lockout, auth pages, `test_auth.py`, threat model v0 in `docs/SECURITY.md`.
+- **Week 3 (`week-03`):** `projects` + `quotas` + Alembic `0002_projects_and_quotas.py`, SSRF-safe `https://github.com/owner/repo` validation, owner isolation, max 3 projects/user quota, `scripts/seed.py`, UI design system (`ui.tsx`), sidebar, project list + empty state, 3-step New Project wizard, project detail page with delete confirm, `test_projects.py`.
+- Verified locally: `ruff check backend` passed, `py_compile` passed, `gitleaks detect --no-git` found no leaks.
 
-## Half-done
-- Live test execution inside Docker/CI (`pytest`, `npm test`, `alembic upgrade head`) pending user run/push.
+## Half-done (waiting on you)
+- Push `week-02` and `week-03` to GitHub to run full `pytest`, `vitest`, `tsc`, and `vite build` in CI.
+- Run `docker compose up --build` and optionally `python ../scripts/seed.py` inside the backend container to demo.
 
 ## Exact next step
-- Start **Week 3** on branch `week-03`: `projects` + `quotas` tables, SSRF-safe GitHub URL validation, seed script, design system, sidebar, New Project 3-step wizard, and project detail page.
+- Once `week-02` and `week-03` CI are green, merge into `main` and begin **Week 4** (sandboxed builds, Buildpacks `arm64` check / Dockerfile fallback, local registry, WebSocket live logs).
 
 ## How to run
 - `docker compose up --build`
-- Tests in Docker/CI: `cd backend && pytest -q` and `cd frontend && npm test`.
+- Seed demo data: `docker compose exec backend python /app/../scripts/seed.py` (or mount `scripts/`).
+- Frontend: `http://localhost:5173` | API docs: `http://localhost:8000/docs`.

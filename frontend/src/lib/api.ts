@@ -13,6 +13,24 @@ export interface AuthResponse {
   user: User;
 }
 
+export interface Project {
+  id: string;
+  owner_id: string;
+  name: string;
+  slug: string;
+  repo_url: string;
+  branch: string;
+  status: string;
+  sleep_policy: string;
+  isolation_level: string;
+  created_at: string;
+}
+
+export interface Quota {
+  used: number;
+  max_projects: number;
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
