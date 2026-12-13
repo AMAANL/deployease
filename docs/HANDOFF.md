@@ -1,23 +1,21 @@
 # DeployEase — Handoff (keep under 60 lines)
 
-**Updated:** 2026-12-13 (Week 3)
-**Branch:** `week-03` (builds on `week-02`, `main` still at green `week-01`)
+**Updated:** 2026-12-13 (Week 4)
+**Branch:** `week-04` (builds on `week-03`)
 **Stack note:** macOS arm64 (M2), 8 GB RAM, 28 GB free disk, no `/dev/kvm`.
 
-## Done (Weeks 1–3)
-- **Week 1:** Skeleton, `docker-compose.yml` (~1.9 GB arm64), CI + gitleaks Docker CLI, `ARCHITECTURE.md`, `ROADMAP.md`.
-- **Week 2 (`week-02`):** `users` + `audit_events` + Alembic `0001_initial_auth.py`, Argon2, JWT + `HttpOnly` refresh cookie + `token_version` revocation, RBAC (`user`/`admin`), rate limiting + lockout, auth pages, `test_auth.py`, threat model v0 in `docs/SECURITY.md`.
-- **Week 3 (`week-03`):** `projects` + `quotas` + Alembic `0002_projects_and_quotas.py`, SSRF-safe `https://github.com/owner/repo` validation, owner isolation, max 3 projects/user quota, `scripts/seed.py`, UI design system (`ui.tsx`), sidebar, project list + empty state, 3-step New Project wizard, project detail page with delete confirm, `test_projects.py`.
-- Verified locally: `ruff check backend` passed, `py_compile` passed, `gitleaks detect --no-git` found no leaks.
-
-## Half-done (waiting on you)
-- Push `week-02` and `week-03` to GitHub to run full `pytest`, `vitest`, `tsc`, and `vite build` in CI.
-- Run `docker compose up --build` and optionally `python ../scripts/seed.py` inside the backend container to demo.
+## Done (Weeks 1–4)
+- **Week 1–3:** Skeleton, auth (`users`, `audit_events`, Argon2, JWT/refresh, RBAC, lockout, rate limit), projects + quotas (SSRF-safe URLs, seed, 3-step wizard UI).
+- **Week 4 (`week-04`):**
+  - 5 working sample apps (`node-express`, `react-vite`, `python-flask`, `python-fastapi`, `custom-dockerfile`) + 5 broken apps (`sample-apps/broken/*`).
+  - Safe shallow git fetcher (`backend/app/fetcher.py`): SSRF URL check, no hooks/submodules/symlinks, size & time limits, temp dir cleanup.
+  - Framework detector (`backend/app/detector.py`) + gitleaks scanner (`backend/app/secret_scan.py`, counts & rule IDs only).
+  - Unit tests (`backend/tests/test_detector_and_scan.py`).
+  - Verified live: all 5 sample apps detected accurately; gitleaks flagged dynamically generated fake key (`['github-pat']`, `leaked? False`); repo scan clean.
 
 ## Exact next step
-- Once `week-02` and `week-03` CI are green, merge into `main` and begin **Week 4** (sandboxed builds, Buildpacks `arm64` check / Dockerfile fallback, local registry, WebSocket live logs).
+- Start **Week 5** on branch `week-05`: Redis queue + worker, `deployments` state machine, Buildpacks / Dockerfile fallback builder, `registry:2`, WebSocket live logs, and log viewer UI.
 
 ## How to run
 - `docker compose up --build`
-- Seed demo data: `docker compose exec backend python /app/../scripts/seed.py` (or mount `scripts/`).
-- Frontend: `http://localhost:5173` | API docs: `http://localhost:8000/docs`.
+- Push branches to trigger full GitHub Actions CI.

@@ -1,0 +1,8 @@
+{
+  "name": "broken-missing-start-script",
+  "version": "1.0.0",
+  "scripts": {},
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}
