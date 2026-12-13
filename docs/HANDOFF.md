@@ -6,20 +6,22 @@
 
 ## Done
 - Saved project brief to `docs/BRIEF.md`.
-- Initialized git (`main` + `week-01`), remote `origin` set, `.gitignore` ignores `.env`/secrets.
-- Created folder structure (BRIEF section 11) and core docs (`PROGRESS.md`, `DECISIONS.md`, `SECURITY.md`, `RESEARCH.md`).
-- Added FastAPI backend (`/` + `/health`), provider interfaces, pytest test, arm64 Dockerfile (`ruff check` passed).
-- Added React + TS + Vite + Tailwind frontend, Vitest test, arm64 Dockerfile.
-- Added `docker-compose.yml` (Postgres 16, Redis 7, backend, frontend; all arm64, ~1.9 GB RAM cap).
-- Added GitHub Actions CI (`.github/workflows/ci.yml`: backend ruff+pytest, frontend tsc+vitest+build, gitleaks).
-- Wrote `docs/ARCHITECTURE.md` (Mermaid diagram + plain-language components & 4 provider interfaces) and `docs/ROADMAP.md` (24 weeks mapped to BRIEF).
+- Initialized git (`main` + `week-01`), remote `origin` set to `https://github.com/AMAANL/deployease.git`, `.gitignore` ignores `.env` (verified with `git check-ignore`).
+- Created folder structure (BRIEF section 11) and docs: `PROGRESS.md`, `DECISIONS.md`, `SECURITY.md`, `RESEARCH.md`, `ARCHITECTURE.md` (Mermaid + 4 provider interfaces), `ROADMAP.md` (24 weeks).
+- Added FastAPI backend (`/` + `/health`), `RuntimeProvider`/`LLMProvider`/`StorageProvider`/`DnsProvider` interfaces, pytest test, arm64 non-root Dockerfile (`ruff check` passed).
+- Added React + TS + Vite + Tailwind frontend (`App.tsx` + `App.test.tsx`), arm64 Dockerfile.
+- Added `docker-compose.yml` (Postgres 16, Redis 7, backend, frontend; all arm64, ~1.9 GB RAM cap) and `README.md`.
+- Added `.github/workflows/ci.yml` (backend ruff+pytest, frontend tsc+vitest+build, gitleaks). Both YAML files validated.
 
-## Half-done
-- `README.md` quickstart and final Week 1 check.
+## Half-done (waiting on you)
+- Install **OrbStack**, **`gitleaks`**, and **`gh`** on your Mac.
+- Run `docker compose up --build` and verify `http://localhost:5173` and `http://localhost:8000/docs`.
+- Push `week-01` to GitHub to trigger CI and verify green.
+- Confirm: (a) Student Pack status (Q5 in `DECISIONS.md` D6), (b) approval of `docs/ROADMAP.md`.
 
 ## Exact next step
-- Write `README.md` with fresh-clone steps, run final local checks, update `PROGRESS.md` & `HANDOFF.md`, and report to user (including missing OrbStack/`gitleaks`/`gh`).
+- After OrbStack is installed and CI is green on `week-01`, merge `week-01` into `main` and begin **Week 2** (SQLAlchemy + Alembic, sign-up/login, projects CRUD).
 
 ## How to run
-- `docker compose up --build` (once OrbStack is installed).
-- Frontend: `http://localhost:5173` | API docs: `http://localhost:8000/docs`.
+- `docker compose up --build`
+- Frontend: `http://localhost:5173` | API docs: `http://localhost:8000/docs` | Health: `http://localhost:8000/health`
