@@ -6,17 +6,18 @@
 
 ## Done
 - Saved project brief to `docs/BRIEF.md`.
-- Initialized git (`main` + `week-01`), remote `origin` set to `https://github.com/AMAANL/deployease.git`.
-- Added `.gitignore` (ignores `.env` and secrets) and `.env.example`.
-- Created folder structure from BRIEF section 11 (`docs/`, `benchmarks/*`, `sample-apps/`, `backend/`, `frontend/`, `infra/`, `scripts/`).
-- Created `docs/PROGRESS.md` (24-week checklist) and `docs/DECISIONS.md`.
+- Initialized git (`main` + `week-01`), remote `origin` set, `.gitignore` ignores `.env`/secrets.
+- Created folder structure from BRIEF section 11 and core docs (`PROGRESS.md`, `DECISIONS.md`, `SECURITY.md`, `RESEARCH.md`).
+- Added FastAPI backend skeleton (`backend/app/main.py` with `/` and `/health`), provider interfaces (`backend/app/providers/interfaces.py`), pytest test (`backend/tests/test_health.py`), `pyproject.toml`, `requirements*.txt`, and arm64 non-root `Dockerfile`.
+- Verified backend syntax (`py_compile`) and lint (`ruff check backend` passed).
 
 ## Half-done
-- Week 1 coding tasks (backend, frontend, `docker-compose.yml`, CI, `ARCHITECTURE.md`, `ROADMAP.md`) in progress.
+- Week 1 tasks remaining: frontend, `docker-compose.yml`, CI workflow, `ARCHITECTURE.md`, `ROADMAP.md`, `README.md`.
 
 ## Exact next step
-- Build FastAPI backend skeleton (`GET /` and `GET /health`), unit tests, and arm64 Dockerfile.
+- Create React + TypeScript + Vite + Tailwind frontend skeleton and Dockerfile.
 
 ## How to run
-- Not runnable yet — `docker-compose.yml` will be added next.
-- Host prerequisites still missing: OrbStack (`brew install --cask orbstack`), `gitleaks` (`brew install gitleaks`), `gh` (`brew install gh`).
+- `ruff check backend` (passes locally).
+- `pytest` needs `pip install -r backend/requirements-dev.txt` (runs in CI and inside Docker once OrbStack is installed).
+- Host prerequisites still missing: OrbStack, `gitleaks`, `gh`.
