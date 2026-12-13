@@ -15,8 +15,11 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.config import BUILD_QUEUE_KEY, LOG_CHANNEL_PREFIX, REDIS_URL
 from app.db import SessionLocal, get_db
+from app.env_vars import load_project_env_map, load_project_secret_values
 from app.models import Deployment, Project, User
 from app.providers.docker_runtime import DockerRuntime
+from app.providers.interfaces import ContainerSpec
+from app.secrets_vault import redact_secrets
 from app.security import decode_token
 
 deployments_router = APIRouter(prefix="/api", tags=["deployments"])
@@ -37,6 +40,9 @@ class DeploymentOut(BaseModel):
     live_url: str | None
     build_logs: str
     error_message: str | None
+    commit_sha: str | None = None
+    duration_seconds: int | None = None
+    restart_count: int = 0
     created_at: datetime
     updated_at: datetime
 
@@ -93,7 +99,13 @@ def list_deployments(
         .where(Deployment.project_id == project_id)
         .order_by(Deployment.created_at.desc())
     ).all()
-    return [DeploymentOut.model_validate(row) for row in rows]
+    secrets = load_project_secret_values(db, project_id)
+    out = []
+    for row in rows:
+        item = DeploymentOut.model_validate(row)
+        item.build_logs = redact_secrets(item.build_logs, secrets)
+        out.append(item)
+    return out
 
 
 @deployments_router.get("/deployments/{deployment_id}", response_model=DeploymentOut)
@@ -106,7 +118,10 @@ def get_deployment(
     if deployment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deployment not found.")
     _get_owned_project(db, deployment.project_id, user)
-    return DeploymentOut.model_validate(deployment)
+    secrets = load_project_secret_values(db, deployment.project_id)
+    item = DeploymentOut.model_validate(deployment)
+    item.build_logs = redact_secrets(item.build_logs, secrets)
+    return item
 
 
 @deployments_router.get("/deployments/{deployment_id}/runtime-logs")
@@ -122,7 +137,88 @@ def get_runtime_logs(
     _get_owned_project(db, deployment.project_id, user)
     if not deployment.container_id:
         return {"lines": ["[deployease] No running container for this deployment yet."]}
-    return {"lines": runtime.logs(deployment.container_id, tail=min(max(tail, 1), 500))}
+    secrets = load_project_secret_values(db, deployment.project_id)
+    raw_lines = runtime.logs(deployment.container_id, tail=min(max(tail, 1), 500))
+    return {"lines": [redact_secrets(line, secrets) for line in raw_lines]}
+
+
+@deployments_router.post("/deployments/{deployment_id}/start")
+def start_deployment(
+    deployment_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    deployment = db.get(Deployment, deployment_id)
+    if deployment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deployment not found.")
+    project = _get_owned_project(db, deployment.project_id, user)
+    if not deployment.image_ref:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No built image available to start yet.",
+        )
+    env = load_project_env_map(db, project.id)
+    status_res = runtime.deploy(
+        ContainerSpec(name=project.slug, image=deployment.image_ref, port=deployment.port, env=env)
+    )
+    deployment.status = "running" if status_res.state == "awake" else "failed"
+    deployment.live_url = status_res.endpoint
+    deployment.container_id = f"de-app-{project.slug}" if status_res.state == "awake" else None
+    project.status = deployment.status
+    db.commit()
+    return {"status": deployment.status, "live_url": deployment.live_url or ""}
+
+
+@deployments_router.post("/deployments/{deployment_id}/redeploy", response_model=DeploymentOut)
+def redeploy_deployment(
+    deployment_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DeploymentOut:
+    deployment = db.get(Deployment, deployment_id)
+    if deployment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deployment not found.")
+    project = _get_owned_project(db, deployment.project_id, user)
+    new_dep = Deployment(project_id=project.id, status="queued")
+    project.status = "queued"
+    db.add(new_dep)
+    db.commit()
+    db.refresh(new_dep)
+    _enqueue_build(new_dep.id)
+    return DeploymentOut.model_validate(new_dep)
+
+
+@deployments_router.post("/deployments/{deployment_id}/rollback", response_model=DeploymentOut)
+def rollback_to_deployment(
+    deployment_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DeploymentOut:
+    source = db.get(Deployment, deployment_id)
+    if source is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deployment not found.")
+    project = _get_owned_project(db, source.project_id, user)
+    if not source.image_ref or source.status not in {"built", "running", "stopped"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You can only roll back to a previous successful build with an image tag.",
+        )
+
+    rolled = Deployment(
+        project_id=project.id,
+        status="running",
+        framework=source.framework,
+        port=source.port,
+        image_ref=source.image_ref,
+        commit_sha=source.commit_sha,
+        live_url=f"http://{project.slug}.localtest.me",
+        build_logs=f"[deployease] Rolled back to image {source.image_ref}.",
+    )
+    project.status = "running"
+    db.add(rolled)
+    db.commit()
+    db.refresh(rolled)
+    return DeploymentOut.model_validate(rolled)
 
 
 @deployments_router.post("/deployments/{deployment_id}/stop")

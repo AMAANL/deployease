@@ -8,7 +8,7 @@ See [ROADMAP.md](./ROADMAP.md) for details on each week.
 - [x] **Week 4:** Sample apps (5 working + 5 broken), safe shallow fetcher, framework detector, gitleaks repo scan (counts only)
 - [x] **Week 5:** Redis queue + worker, deployments state machine, Buildpacks/Dockerfile builder, local registry, WebSocket live logs, LogViewer UI
 - [x] **Week 6:** `DockerRuntime` (L1 hardened defaults), Traefik routing (`<slug>.localtest.me`), runtime logs viewer, `SECURITY.md` container hardening, hostile test #1 (fork bomb + OOM)
-- [ ] **Week 7:** L1 hardened containers (rootless, seccomp, cap-drop, read-only FS, PID/CPU/RAM limits)
+- [x] **Week 7:** App lifecycle (start/stop/restart/redeploy/rollback), deployment history, Fernet-encrypted `env_vars` (masked + redacted), crash-loop backoff
 - [ ] **Week 8:** Network isolation, deny-by-default egress, SSRF/metadata blocking, audit log
 - [ ] **Week 9:** Supply chain (Trivy, Syft SBOM, gitleaks repo scan, Security Score A–F v1)
 - [ ] **Week 10:** DeployBot Tier 0 (beginner failure rule catalogue + read-only tools)

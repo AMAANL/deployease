@@ -12,9 +12,11 @@ from app.builder import assert_transition, build_image
 from app.config import BUILD_QUEUE_KEY, LOG_CHANNEL_PREFIX, REDIS_URL
 from app.db import SessionLocal
 from app.detector import detect_framework
+from app.env_vars import load_project_secret_values
 from app.fetcher import shallow_clone_repo
 from app.models import Deployment, Project
 from app.secret_scan import scan_repo_for_secrets
+from app.secrets_vault import redact_secrets
 
 
 def _publish(client: redis.Redis, deployment_id: str, line: str) -> None:
@@ -34,9 +36,12 @@ def process_deployment(deployment_id: str, redis_client: redis.Redis | None = No
         if project is None:
             return
 
-        def emit(line: str) -> None:
-            _publish(client, deployment.id, line)
+        project_secrets = load_project_secret_values(db, project.id)
 
+        def emit(line: str) -> None:
+            _publish(client, deployment.id, redact_secrets(line, project_secrets))
+
+        started_at = time.monotonic()
         try:
             assert_transition(deployment.status, "building")
             deployment.status = "building"
@@ -58,7 +63,8 @@ def process_deployment(deployment_id: str, redis_client: redis.Redis | None = No
                 emit(f"[deployease] Secret scan: {scan.message}")
 
                 result = build_image(repo_dir, project.slug, deployment.id, on_line=emit)
-                deployment.build_logs = result.logs
+                deployment.build_logs = redact_secrets(result.logs, project_secrets)
+                deployment.duration_seconds = int(time.monotonic() - started_at)
                 deployment.image_ref = result.image_ref
                 if result.ok:
                     assert_transition(deployment.status, "built")

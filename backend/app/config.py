@@ -32,3 +32,8 @@ BUILD_MAX_LOG_BYTES = int(os.getenv("BUILD_MAX_LOG_BYTES", str(256 * 1024)))
 BUILD_MAX_IMAGE_MB = int(os.getenv("BUILD_MAX_IMAGE_MB", "1024"))
 BUILD_QUEUE_KEY = "deployease:build_queue"
 LOG_CHANNEL_PREFIX = "deployease:logs:"
+
+# Optional Fernet key for encrypting env vars at rest (auto-generated if unset locally).
+ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY") or ""
+MAX_CRASH_RESTARTS = int(os.getenv("MAX_CRASH_RESTARTS", "3"))
+RESTART_BACKOFF_SECONDS = (2, 5, 15)

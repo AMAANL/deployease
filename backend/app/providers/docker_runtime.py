@@ -5,11 +5,20 @@ from __future__ import annotations
 import json
 import subprocess
 
+from app.config import MAX_CRASH_RESTARTS, RESTART_BACKOFF_SECONDS
 from app.providers.interfaces import ContainerSpec, RuntimeStatus
 
 DEFAULT_PIDS_LIMIT = 64
 DEFAULT_TMPFS_SIZE_MB = 64
 DEFAULT_NON_ROOT_UID_GID = "10001:10001"
+
+
+def next_crash_restart_delay(restart_count: int) -> int | None:
+    """Return backoff seconds before next auto-restart, or None if in a crash loop."""
+    if restart_count >= MAX_CRASH_RESTARTS:
+        return None
+    idx = min(restart_count, len(RESTART_BACKOFF_SECONDS) - 1)
+    return RESTART_BACKOFF_SECONDS[idx]
 
 
 def project_network_name(slug: str) -> str:

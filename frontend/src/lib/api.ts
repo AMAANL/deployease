@@ -43,7 +43,17 @@ export interface Deployment {
   live_url: string | null;
   build_logs: string;
   error_message: string | null;
+  commit_sha: string | null;
+  duration_seconds: number | null;
+  restart_count: number;
   created_at: string;
+  updated_at: string;
+}
+
+export interface EnvVarMasked {
+  id: string;
+  key: string;
+  value: string;
   updated_at: string;
 }
 

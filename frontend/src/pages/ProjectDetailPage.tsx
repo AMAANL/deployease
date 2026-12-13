@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { LogViewer } from "../components/LogViewer";
 import { Badge, Button, Card } from "../components/ui";
-import { API_URL, apiFetch, type Deployment, type Project } from "../lib/api";
+import { API_URL, apiFetch, type Deployment, type EnvVarMasked, type Project } from "../lib/api";
 
 interface ProjectDetailPageProps {
   project: Project;
@@ -14,6 +14,9 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deployments, setDeployments] = useState<Deployment[]>([]);
+  const [envVars, setEnvVars] = useState<EnvVarMasked[]>([]);
+  const [envKey, setEnvKey] = useState("");
+  const [envValue, setEnvValue] = useState("");
   const [buildLogLines, setBuildLogLines] = useState<string[]>([]);
   const [runtimeLogLines, setRuntimeLogLines] = useState<string[]>([]);
   const [deploying, setDeploying] = useState(false);
@@ -21,14 +24,14 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
 
   const latest = deployments[0] ?? null;
 
-  const loadDeployments = useCallback(async () => {
+  const loadAll = useCallback(async () => {
     try {
-      const list = await apiFetch<Deployment[]>(
-        `/api/projects/${project.id}/deployments`,
-        {},
-        token
-      );
+      const [list, vars] = await Promise.all([
+        apiFetch<Deployment[]>(`/api/projects/${project.id}/deployments`, {}, token),
+        apiFetch<EnvVarMasked[]>(`/api/projects/${project.id}/env-vars`, {}, token),
+      ]);
       setDeployments(list);
+      setEnvVars(vars);
       if (list[0]?.build_logs) {
         setBuildLogLines(list[0].build_logs.split("\n"));
       }
@@ -38,8 +41,8 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
   }, [project.id, token]);
 
   useEffect(() => {
-    void loadDeployments();
-  }, [loadDeployments]);
+    void loadAll();
+  }, [loadAll]);
 
   useEffect(() => {
     if (!latest || (latest.status !== "queued" && latest.status !== "building")) return;
@@ -51,27 +54,54 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
       setBuildLogLines((prev) => [...prev, String(event.data)]);
     };
     ws.onclose = () => {
-      void loadDeployments();
+      void loadAll();
     };
     return () => ws.close();
-  }, [latest, token, loadDeployments]);
+  }, [latest, token, loadAll]);
 
-  async function handleDeploy() {
+  async function runAction(label: string, path: string, confirmText?: string) {
+    if (confirmText && !window.confirm(confirmText)) return;
     setActionError(null);
     setDeploying(true);
     try {
-      setBuildLogLines([]);
-      await apiFetch<Deployment>(
-        `/api/projects/${project.id}/deployments`,
-        { method: "POST" },
-        token
-      );
-      await loadDeployments();
+      await apiFetch(path, { method: "POST" }, token);
+      await loadAll();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not start deployment.");
+      setActionError(err instanceof Error ? err.message : `Could not ${label}.`);
     } finally {
       setDeploying(false);
     }
+  }
+
+  async function handleDeploy() {
+    setBuildLogLines([]);
+    await runAction("deploy", `/api/projects/${project.id}/deployments`);
+  }
+
+  async function handleSaveEnvVar(e: FormEvent) {
+    e.preventDefault();
+    setActionError(null);
+    try {
+      await apiFetch<EnvVarMasked>(
+        `/api/projects/${project.id}/env-vars`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ key: envKey.trim().toUpperCase(), value: envValue }),
+        },
+        token
+      );
+      setEnvKey("");
+      setEnvValue("");
+      await loadAll();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not save secret.");
+    }
+  }
+
+  async function handleDeleteEnvVar(envId: string, key: string) {
+    if (!window.confirm(`Remove environment variable ${key}? Redeploy to apply.`)) return;
+    await apiFetch(`/api/projects/${project.id}/env-vars/${envId}`, { method: "DELETE" }, token);
+    await loadAll();
   }
 
   async function handleLoadRuntimeLogs() {
@@ -101,13 +131,13 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
   const statusTone =
     latest?.status === "running"
       ? "good"
-      : latest?.status === "failed"
+      : latest?.status === "failed" || latest?.status === "unhealthy"
         ? "bad"
         : "warn";
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <button
             type="button"
@@ -121,11 +151,47 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
             {project.repo_url} · {project.branch}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge tone={statusTone}>{latest?.status ?? "Not deployed"}</Badge>
           <Button onClick={handleDeploy} disabled={deploying}>
-            {deploying ? "Queueing..." : "Deploy"}
+            {deploying ? "Working..." : latest ? "Redeploy" : "Deploy"}
           </Button>
+          {latest && latest.status !== "running" && (
+            <Button
+              variant="secondary"
+              onClick={() => runAction("start", `/api/deployments/${latest.id}/start`)}
+            >
+              Start
+            </Button>
+          )}
+          {latest && latest.status === "running" && (
+            <>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  runAction(
+                    "restart",
+                    `/api/deployments/${latest.id}/restart`,
+                    "Restart this app? Visitors may see a brief pause."
+                  )
+                }
+              >
+                Restart
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  runAction(
+                    "stop",
+                    `/api/deployments/${latest.id}/stop`,
+                    "Stop this app? It will go offline until you start it again."
+                  )
+                }
+              >
+                Stop
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -148,7 +214,7 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
               className={`h-3 w-3 rounded-full ${
                 latest?.status === "running"
                   ? "bg-emerald-400"
-                  : latest?.status === "failed"
+                  : latest?.status === "failed" || latest?.status === "unhealthy"
                     ? "bg-rose-400"
                     : "bg-amber-400"
               }`}
@@ -159,7 +225,9 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
                 ? "Running fine"
                 : latest?.status === "failed"
                   ? latest.error_message || "Last deploy failed — check build logs below."
-                  : "Waiting for deployment."}
+                  : latest?.status === "unhealthy"
+                    ? "App crashed repeatedly (unhealthy). Check logs before restarting."
+                    : "Waiting for deployment."}
             </p>
           </div>
           {latest?.status === "running" && (
@@ -175,20 +243,101 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
         </div>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <h3 className="text-sm font-medium text-slate-400">Sleep policy</h3>
-          <p className="mt-1 text-lg font-semibold text-white">{project.sleep_policy}</p>
-          <p className="mt-1 text-xs text-slate-400">Saves free memory while nobody is visiting.</p>
-        </Card>
-        <Card>
-          <h3 className="text-sm font-medium text-slate-400">Isolation level</h3>
-          <p className="mt-1 text-lg font-semibold text-white">{project.isolation_level}</p>
-          <p className="mt-1 text-xs text-slate-400">
-            L1 hardened defaults (non-root, read-only FS, cap-drop ALL, PID/RAM/CPU caps).
-          </p>
-        </Card>
-      </div>
+      <Card>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
+          Environment Variables (Encrypted at Rest)
+        </h2>
+        <p className="mt-1 text-xs text-slate-400">
+          Saved values are encrypted and never shown again. Redeploy after making changes.
+        </p>
+
+        <form onSubmit={handleSaveEnvVar} className="mt-4 flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            required
+            placeholder="KEY_NAME"
+            value={envKey}
+            onChange={(e) => setEnvKey(e.target.value)}
+            className="sm:w-48 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+          />
+          <input
+            type="password"
+            required
+            placeholder="Secret value"
+            value={envValue}
+            onChange={(e) => setEnvValue(e.target.value)}
+            className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+          />
+          <Button type="submit">Save</Button>
+        </form>
+
+        {envVars.length > 0 && (
+          <ul className="mt-4 divide-y divide-slate-800 text-sm">
+            {envVars.map((v) => (
+              <li key={v.id} className="py-2 flex items-center justify-between gap-4">
+                <span className="font-mono text-sky-300">{v.key}</span>
+                <div className="flex items-center gap-3">
+                  <span className="text-slate-500">{v.value}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteEnvVar(v.id, v.key)}
+                    className="text-xs text-rose-300 hover:text-rose-200"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
+          Deployment History
+        </h2>
+        {deployments.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-400">No deployments yet.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-slate-800 text-sm">
+            {deployments.map((d, idx) => (
+              <li key={d.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={d.status === "running" || d.status === "built" ? "good" : d.status === "failed" ? "bad" : "warn"}>
+                      {d.status}
+                    </Badge>
+                    <span className="font-mono text-xs text-slate-300">
+                      {d.commit_sha ? d.commit_sha.slice(0, 7) : d.id.slice(0, 8)}
+                    </span>
+                    {d.duration_seconds !== null && (
+                      <span className="text-xs text-slate-400">{d.duration_seconds}s</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {new Date(d.created_at).toLocaleString()}
+                  </p>
+                </div>
+                {idx > 0 && d.image_ref && ["built", "running", "stopped"].includes(d.status) && (
+                  <Button
+                    variant="secondary"
+                    className="px-3 py-1 text-xs"
+                    onClick={() =>
+                      runAction(
+                        "rollback",
+                        `/api/deployments/${d.id}/rollback`,
+                        "Roll back to this previous version?"
+                      )
+                    }
+                  >
+                    Rollback
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <LogViewer
         title="Build logs"

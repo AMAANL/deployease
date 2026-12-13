@@ -5,6 +5,7 @@ from app.auth import admin_router, auth_router
 from app.config import CORS_ORIGINS
 from app.db import Base, engine
 from app.deployments import deployments_router
+from app.env_vars import env_vars_router
 from app.projects import projects_router
 
 # Ensure tables exist for quick local dev/tests; production uses Alembic migrations.
@@ -28,6 +29,7 @@ app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(projects_router)
 app.include_router(deployments_router)
+app.include_router(env_vars_router)
 
 
 @app.get("/")
