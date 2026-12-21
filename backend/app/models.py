@@ -49,6 +49,8 @@ class Project(Base):
     slug: Mapped[str] = mapped_column(String(80), nullable=False)
     repo_url: Mapped[str] = mapped_column(String(500), nullable=False)
     branch: Mapped[str] = mapped_column(String(100), nullable=False, default="main")
+    root_directory: Mapped[str] = mapped_column(String(200), nullable=False, default="/")
+    start_command_override: Mapped[str | None] = mapped_column(String(200), nullable=True)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="not_deployed")
     sleep_policy: Mapped[str] = mapped_column(String(30), nullable=False, default="smart")
     isolation_level: Mapped[str] = mapped_column(

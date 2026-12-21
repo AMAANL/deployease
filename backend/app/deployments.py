@@ -18,13 +18,13 @@ from app.db import SessionLocal, get_db
 from app.deploybot import diagnose_logs
 from app.env_vars import load_project_env_map, load_project_secret_values
 from app.models import Deployment, Project, User
-from app.providers.docker_runtime import DockerRuntime
+from app.providers.agent_runtime import RuntimeAgentClient
 from app.providers.interfaces import ContainerSpec
 from app.secrets_vault import redact_secrets
-from app.security import decode_token
+from app.ws_tickets import issue_ws_ticket, redeem_ws_ticket
 
 deployments_router = APIRouter(prefix="/api", tags=["deployments"])
-runtime = DockerRuntime()
+runtime = RuntimeAgentClient()
 
 
 class DeploymentOut(BaseModel):
@@ -274,15 +274,36 @@ def restart_deployment(
     return {"status": deployment.status}
 
 
+@deployments_router.post("/deployments/{deployment_id}/ws-ticket")
+def create_ws_ticket(
+    deployment_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    deployment = db.get(Deployment, deployment_id)
+    if deployment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deployment not found.")
+    _get_owned_project(db, deployment.project_id, user)
+    ticket = issue_ws_ticket(user.id, deployment.id)
+    return {"ticket": ticket, "expires_in_seconds": 30}
+
+
 @deployments_router.websocket("/ws/deployments/{deployment_id}/logs")
-async def stream_deployment_logs(websocket: WebSocket, deployment_id: str, token: str = "") -> None:
-    payload = decode_token(token, expected_type="access")
-    if payload is None:
+async def stream_deployment_logs(
+    websocket: WebSocket, deployment_id: str, ticket: str = ""
+) -> None:
+    # Old JWT query-param form (?token=...) is explicitly rejected (Phase 4).
+    if "token" in websocket.query_params or not ticket:
+        await websocket.close(code=4401)
+        return
+
+    user_id = redeem_ws_ticket(ticket, deployment_id)
+    if not user_id:
         await websocket.close(code=4401)
         return
 
     with SessionLocal() as db:
-        user = db.get(User, payload.get("sub"))
+        user = db.get(User, user_id)
         deployment = db.get(Deployment, deployment_id)
         if user is None or deployment is None:
             await websocket.close(code=4404)

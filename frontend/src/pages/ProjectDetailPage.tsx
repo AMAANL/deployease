@@ -58,17 +58,35 @@ export function ProjectDetailPage({ project, token, onBack, onDelete }: ProjectD
 
   useEffect(() => {
     if (!latest || (latest.status !== "queued" && latest.status !== "building")) return;
+    let ws: WebSocket | null = null;
+    let cancelled = false;
     const wsBase = API_URL.replace(/^http/, "ws");
-    const ws = new WebSocket(
-      `${wsBase}/api/ws/deployments/${latest.id}/logs?token=${encodeURIComponent(token)}`
-    );
-    ws.onmessage = (event) => {
-      setBuildLogLines((prev) => [...prev, String(event.data)]);
+
+    apiFetch<{ ticket: string }>(
+      `/api/deployments/${latest.id}/ws-ticket`,
+      { method: "POST" },
+      token
+    )
+      .then(({ ticket }) => {
+        if (cancelled) return;
+        ws = new WebSocket(
+          `${wsBase}/api/ws/deployments/${latest.id}/logs?ticket=${encodeURIComponent(ticket)}`
+        );
+        ws.onmessage = (event) => {
+          setBuildLogLines((prev) => [...prev, String(event.data)]);
+        };
+        ws.onclose = () => {
+          void loadAll();
+        };
+      })
+      .catch(() => {
+        // Fallback: polling via next action
+      });
+
+    return () => {
+      cancelled = true;
+      ws?.close();
     };
-    ws.onclose = () => {
-      void loadAll();
-    };
-    return () => ws.close();
   }, [latest, token, loadAll]);
 
   async function runAction(label: string, path: string, confirmText?: string) {

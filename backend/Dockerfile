@@ -10,6 +10,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
 
+COPY --from=moby/buildkit:v0.18.2 /usr/bin/buildctl /usr/local/bin/buildctl
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

@@ -19,3 +19,11 @@ filename,true_rule_id,source
 18_copy_missing.log,copy-file-not-found,synthetic-public
 19_git_clone_failed.log,git-clone-failed,synthetic-public
 20_docker_tool_missing.log,docker-tool-missing,real-deployease
+21_git_auth_required.log,git-auth-required,synthetic-public
+22_builder_unreachable.log,builder-unreachable,synthetic-public
+23_no_dockerfile_low_conf.log,no-dockerfile-low-confidence,synthetic-public
+24_root_dir_missing.log,root-directory-not-found,synthetic-public
+25_registry_push_failed.log,registry-push-failed,synthetic-public
+26_image_too_large.log,image-size-exceeded,synthetic-public
+27_build_context_too_large.log,build-context-too-large,synthetic-public
+28_runtime_agent_rejected.log,runtime-agent-rejected-spec,synthetic-public

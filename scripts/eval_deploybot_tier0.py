@@ -61,6 +61,22 @@ CORPUS_CASES: list[tuple[str, str, str, str]] = [
      "[deployease] ERROR: Git clone failed: fatal: Remote branch dev not found in upstream origin"),
     ("20_docker_tool_missing.log", "docker-tool-missing", "real-deployease",
      "[deployease] Build strategy: dockerfile (arch=aarch64)\n[deployease] ERROR: Build tool not available: docker"),
+    ("21_git_auth_required.log", "git-auth-required", "synthetic-public",
+     "[deployease] ERROR: Git clone failed: fatal: could not read Username for 'https://github.com': terminal prompts disabled"),
+    ("22_builder_unreachable.log", "builder-unreachable", "synthetic-public",
+     "[deployease] ERROR: Builder unreachable: failed to connect to tcp://buildkit:1234"),
+    ("23_no_dockerfile_low_conf.log", "no-dockerfile-low-confidence", "synthetic-public",
+     "[deployease] ERROR: We could not tell what kind of app this is. Add a Dockerfile or tell us the start command."),
+    ("24_root_dir_missing.log", "root-directory-not-found", "synthetic-public",
+     "[deployease] ERROR: Root directory 'apps/nope' was not found inside the repository."),
+    ("25_registry_push_failed.log", "registry-push-failed", "synthetic-public",
+     "error: failed to push registry:5000/app:123: http: server gave HTTP response to HTTPS client"),
+    ("26_image_too_large.log", "image-size-exceeded", "synthetic-public",
+     "[deployease] ERROR: Image size (1240.0 MB) exceeds 1024 MB limit."),
+    ("27_build_context_too_large.log", "build-context-too-large", "synthetic-public",
+     "[deployease] ERROR: Build context (150.2 MB) exceeds 100 MB limit."),
+    ("28_runtime_agent_rejected.log", "runtime-agent-rejected-spec", "synthetic-public",
+     "[deployease] ERROR: Runtime agent rejected spec: image must come from the local registry"),
 ]
 
 

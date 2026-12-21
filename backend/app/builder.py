@@ -1,4 +1,4 @@
-"""Deployment state machine and image builder (Buildpacks + Dockerfile fallback)."""
+"""Deployment state machine and remote BuildKit image builder (no Docker socket in worker)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.config import (
-    BUILD_MAX_IMAGE_MB,
+    BUILD_MAX_CONTEXT_MB,
     BUILD_MAX_LOG_BYTES,
     BUILD_TIMEOUT_SECONDS,
+    BUILDKIT_HOST,
     LOCAL_REGISTRY,
 )
 
@@ -74,24 +75,22 @@ class LogCollector:
 class BuildResult:
     ok: bool
     image_ref: str
-    strategy: str  # buildpacks | dockerfile
+    strategy: str  # buildkit | dockerfile
     logs: str
     error: str | None = None
 
 
-def choose_build_strategy(repo_dir: Path) -> str:
-    """Prefer Cloud Native Buildpacks when available on supported arches, else Dockerfile."""
-    has_dockerfile = (repo_dir / "Dockerfile").is_file()
-    has_pack = shutil.which("pack") is not None
-    arch = platform.machine().lower()
-    # Many default CNB builders lag on linux/arm64; fall back to Dockerfile cleanly.
-    if has_pack and arch in {"x86_64", "amd64"} and not has_dockerfile:
-        return "buildpacks"
-    if has_dockerfile:
-        return "dockerfile"
-    if has_pack:
-        return "buildpacks"
-    return "dockerfile"
+def _dir_size_mb(root: Path) -> float:
+    total = 0
+    for path in root.rglob("*"):
+        if path.is_symlink() or ".git" in path.parts:
+            continue
+        if path.is_file():
+            try:
+                total += path.stat().st_size
+            except OSError:
+                continue
+    return total / (1024 * 1024)
 
 
 def build_image(
@@ -99,39 +98,55 @@ def build_image(
     slug: str,
     deployment_id: str,
     *,
+    dockerfile_dir: Path | None = None,
     on_line: Callable[[str], None] | None = None,
     timeout_seconds: int = BUILD_TIMEOUT_SECONDS,
-    max_image_mb: int = BUILD_MAX_IMAGE_MB,
+    max_context_mb: int = BUILD_MAX_CONTEXT_MB,
     push: bool = True,
 ) -> BuildResult:
-    """Build an image from repo_dir and optionally push it to the local registry."""
+    """Send build context to remote rootless BuildKit over build-net and push to registry."""
     collector = LogCollector(on_line=on_line)
     short_id = deployment_id.replace("-", "")[:12]
     image_ref = f"{LOCAL_REGISTRY}/{slug}:{short_id}"
-    strategy = choose_build_strategy(repo_dir)
+    df_dir = dockerfile_dir or repo_dir
 
-    collector.append(f"[deployease] Build strategy: {strategy} (arch={platform.machine()})")
-    if strategy == "buildpacks":
-        cmd = [
-            "pack",
-            "build",
-            image_ref,
-            "--path",
-            str(repo_dir),
-            "--builder",
-            "paketobuildpacks/builder-jammy-base",
-        ]
-    else:
-        if not (repo_dir / "Dockerfile").is_file():
-            collector.append("[deployease] No Dockerfile found and Buildpacks (pack) unavailable.")
-            return BuildResult(
-                ok=False,
-                image_ref=image_ref,
-                strategy=strategy,
-                logs=collector.text(),
-                error="No Dockerfile found and Buildpacks is unavailable on this host.",
-            )
-        cmd = ["docker", "build", "--pull=false", "-t", image_ref, str(repo_dir)]
+    collector.append(f"[deployease] Build strategy: buildkit (arch={platform.machine()})")
+
+    ctx_mb = _dir_size_mb(repo_dir)
+    if ctx_mb > max_context_mb:
+        msg = f"Build context ({ctx_mb:.1f} MB) exceeds {max_context_mb} MB limit."
+        collector.append(f"[deployease] ERROR: {msg}")
+        return BuildResult(False, image_ref, "buildkit", collector.text(), error=msg)
+
+    if not (df_dir / "Dockerfile").is_file():
+        msg = "No Dockerfile found in build context."
+        collector.append(f"[deployease] ERROR: {msg}")
+        return BuildResult(False, image_ref, "buildkit", collector.text(), error=msg)
+
+    buildctl = shutil.which("buildctl")
+    if buildctl is None:
+        msg = "Build tool not available: buildctl"
+        collector.append(f"[deployease] ERROR: {msg}")
+        return BuildResult(False, image_ref, "buildkit", collector.text(), error=msg)
+
+    push_flag = "true" if push else "false"
+    output_spec = f"type=image,name={image_ref},push={push_flag},registry.insecure=true"
+    cmd = [
+        buildctl,
+        "--addr",
+        BUILDKIT_HOST,
+        "build",
+        "--frontend",
+        "dockerfile.v0",
+        "--local",
+        f"context={repo_dir}",
+        "--local",
+        f"dockerfile={df_dir}",
+        "--output",
+        output_spec,
+        "--progress=plain",
+    ]
+    collector.append(f"[deployease] Building {image_ref} via {BUILDKIT_HOST}...")
 
     try:
         proc = subprocess.Popen(
@@ -148,51 +163,16 @@ def build_image(
         proc.kill()
         msg = f"Build exceeded {timeout_seconds}s time limit."
         collector.append(f"[deployease] ERROR: {msg}")
-        return BuildResult(False, image_ref, strategy, collector.text(), error=msg)
-    except FileNotFoundError as exc:
-        msg = f"Build tool not available: {exc.filename}"
+        return BuildResult(False, image_ref, "buildkit", collector.text(), error=msg)
+    except OSError as exc:
+        msg = f"Builder unreachable: {exc}"
         collector.append(f"[deployease] ERROR: {msg}")
-        return BuildResult(False, image_ref, strategy, collector.text(), error=msg)
+        return BuildResult(False, image_ref, "buildkit", collector.text(), error=msg)
 
     if ret != 0:
         msg = f"Build failed with exit code {ret}."
         collector.append(f"[deployease] ERROR: {msg}")
-        return BuildResult(False, image_ref, strategy, collector.text(), error=msg)
+        return BuildResult(False, image_ref, "buildkit", collector.text(), error=msg)
 
-    size_mb = _inspect_image_size_mb(image_ref)
-    if size_mb is not None and size_mb > max_image_mb:
-        msg = f"Image size ({size_mb:.1f} MB) exceeds {max_image_mb} MB limit."
-        collector.append(f"[deployease] ERROR: {msg}")
-        return BuildResult(False, image_ref, strategy, collector.text(), error=msg)
-
-    if push and strategy == "dockerfile":
-        collector.append(f"[deployease] Pushing {image_ref} to local registry...")
-        push_proc = subprocess.run(
-            ["docker", "push", image_ref],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-        if push_proc.returncode != 0:
-            err_msg = push_proc.stderr.strip()
-            collector.append(f"[deployease] Registry push skipped/failed: {err_msg}")
-
-    collector.append(f"[deployease] Built image {image_ref} successfully.")
-    return BuildResult(True, image_ref, strategy, collector.text())
-
-
-def _inspect_image_size_mb(image_ref: str) -> float | None:
-    try:
-        proc = subprocess.run(
-            ["docker", "image", "inspect", image_ref, "--format", "{{.Size}}"],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
-        if proc.returncode == 0 and proc.stdout.strip().isdigit():
-            return int(proc.stdout.strip()) / (1024 * 1024)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return None
+    collector.append(f"[deployease] Built and pushed {image_ref} successfully.")
+    return BuildResult(True, image_ref, "buildkit", collector.text())

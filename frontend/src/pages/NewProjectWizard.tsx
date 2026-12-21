@@ -12,6 +12,8 @@ export function NewProjectWizard({ token, onCreated, onCancel }: NewProjectWizar
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [repoUrl, setRepoUrl] = useState("");
   const [branch, setBranch] = useState("main");
+  const [rootDirectory, setRootDirectory] = useState("/");
+  const [startCommandOverride, setStartCommandOverride] = useState("");
   const [name, setName] = useState("");
   const [sleepPolicy, setSleepPolicy] = useState("smart");
   const [isolationLevel, setIsolationLevel] = useState("strongest-available");
@@ -55,6 +57,8 @@ export function NewProjectWizard({ token, onCreated, onCancel }: NewProjectWizar
             name: name.trim(),
             repo_url: repoUrl.trim(),
             branch: branch.trim() || "main",
+            root_directory: rootDirectory.trim() || "/",
+            start_command_override: startCommandOverride.trim() || null,
             sleep_policy: sleepPolicy,
             isolation_level: isolationLevel,
           }),
@@ -132,6 +136,22 @@ export function NewProjectWizard({ token, onCreated, onCancel }: NewProjectWizar
                 className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-sky-500 focus:outline-none"
               />
             </div>
+            <div>
+              <label htmlFor="root-dir" className="block text-sm font-medium text-slate-200">
+                Where is your app inside the repo? (optional)
+              </label>
+              <input
+                id="root-dir"
+                type="text"
+                value={rootDirectory}
+                onChange={(e) => setRootDirectory(e.target.value)}
+                placeholder="/"
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-sky-500 focus:outline-none"
+              />
+              <p className="mt-1 text-xs text-slate-400">
+                Leave as <code>/</code> for normal repos, or e.g. <code>sample-apps/node-express</code> for a monorepo.
+              </p>
+            </div>
             <div className="pt-2 flex justify-end">
               <Button onClick={goToStep2}>Next: Settings</Button>
             </div>
@@ -185,6 +205,19 @@ export function NewProjectWizard({ token, onCreated, onCancel }: NewProjectWizar
                 <option value="L2">L2 — gVisor sandbox (Linux VM)</option>
                 <option value="L3">L3 — microVM (Linux with /dev/kvm)</option>
               </select>
+            </div>
+            <div>
+              <label htmlFor="start-cmd" className="block text-sm font-medium text-slate-200">
+                Start command override (optional)
+              </label>
+              <input
+                id="start-cmd"
+                type="text"
+                value={startCommandOverride}
+                onChange={(e) => setStartCommandOverride(e.target.value)}
+                placeholder="e.g. node server.js"
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              />
             </div>
             <div className="pt-2 flex justify-between">
               <Button variant="secondary" onClick={() => setStep(1)}>

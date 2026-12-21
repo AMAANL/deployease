@@ -1,5 +1,5 @@
 # All base images are official multi-arch (linux/arm64 + linux/amd64).
-# Total memory cap: 512 + 128 + 128 + 512 + 256 + 768 + 128 = 2432 MB (~2.4 GB, under 3 GB).
+# Total memory cap (idle stack well under 3.5 GB; buildkit bursts up to 1.5 GB only during builds).
 
 services:
   postgres:
@@ -14,7 +14,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-deployease} -d ${POSTGRES_DB:-deployease}" ]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-deployease} -d ${POSTGRES_DB:-deployease}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,36 +23,114 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: [ "redis-server", "--save", "", "--appendonly", "no" ]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports:
       - "6379:6379"
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
     mem_limit: 128m
 
+  # Local image registry — reachable by worker/buildkit on build-net and runtime-agent via runtime-net.
   registry:
     image: registry:2
     restart: unless-stopped
     ports:
-      - "5001:5000"
+      - "127.0.0.1:5001:5000"
     volumes:
       - registry_data:/var/lib/registry
+    networks:
+      - build-net
+      - default
     mem_limit: 128m
 
+  # Rootless BuildKit — NO privileged mode, NO host mounts, isolated on internal build-net.
+  buildkit:
+    image: moby/buildkit:v0.18.2-rootless
+    restart: unless-stopped
+    command:
+      - "--config"
+      - "/etc/buildkit/buildkitd.toml"
+      - "--addr"
+      - "tcp://0.0.0.0:1234"
+      - "--oci-worker-no-process-sandbox"
+    volumes:
+      - ./infra/buildkitd.toml:/etc/buildkit/buildkitd.toml:ro
+      - buildkit_data:/home/user/.local/share/buildkit
+    security_opt:
+      - seccomp:unconfined
+      - apparmor:unconfined
+    networks:
+      - build-net
+    mem_limit: 1536m
+
+  # Read-only Docker socket proxy for Traefik (list/inspect only; zero write/exec access).
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      INFO: 1
+      EVENTS: 1
+      POST: 0
+      BUILD: 0
+      COMMIT: 0
+      CONFIGS: 0
+      DISTRIBUTION: 0
+      EXEC: 0
+      IMAGES: 0
+      NODES: 0
+      PLUGINS: 0
+      SECRETS: 0
+      SERVICES: 0
+      SESSION: 0
+      SWARM: 0
+      SYSTEM: 0
+      TASKS: 0
+      VOLUMES: 0
+      AUTH: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket-proxy-net
+    mem_limit: 64m
+
+  # Traefik talks to socket-proxy (read-only), never to /var/run/docker.sock directly.
   traefik:
     image: traefik:v3.6
     restart: unless-stopped
     command:
       - "--providers.docker=true"
+      - "--providers.docker.endpoint=tcp://socket-proxy:2375"
       - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=deployease_proxy-net"
       - "--entrypoints.web.address=:80"
     ports:
       - "80:80"
+    depends_on:
+      - socket-proxy
+    networks:
+      - socket-proxy-net
+      - proxy-net
+    mem_limit: 128m
+
+  # runtime-agent is the ONLY DeployEase component that mounts /var/run/docker.sock.
+  runtime-agent:
+    build:
+      context: ./runtime-agent
+    restart: unless-stopped
+    environment:
+      RUNTIME_AGENT_SECRET: ${RUNTIME_AGENT_SECRET:-deployease_local_agent_secret_change_me}
+      ALLOWED_REGISTRY_PREFIX: "registry:5000/"
+      PROXY_NETWORK: "deployease_proxy-net"
+      HOST_DOMAIN: "localtest.me"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - runtime-net
     mem_limit: 128m
 
   backend:
@@ -64,6 +142,9 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       APP_ENV: ${APP_ENV:-development}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      LOCAL_REGISTRY: ${LOCAL_REGISTRY:-registry:5000}
+      RUNTIME_AGENT_URL: http://runtime-agent:8081
+      RUNTIME_AGENT_SECRET: ${RUNTIME_AGENT_SECRET:-deployease_local_agent_secret_change_me}
     ports:
       - "8000:8000"
     depends_on:
@@ -71,22 +152,30 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      runtime-agent:
+        condition: service_started
     healthcheck:
-      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')" ]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - default
+      - runtime-net
     mem_limit: 512m
 
   worker:
     build:
       context: ./backend
     restart: unless-stopped
-    command: [ "python", "-m", "app.worker" ]
+    command: ["python", "-m", "app.worker"]
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://deployease:deployease_local_dev@postgres:5432/deployease}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      LOCAL_REGISTRY: ${LOCAL_REGISTRY:-localhost:5001}
+      LOCAL_REGISTRY: ${LOCAL_REGISTRY:-registry:5000}
+      BUILDKIT_HOST: tcp://buildkit:1234
+      RUNTIME_AGENT_URL: http://runtime-agent:8081
+      RUNTIME_AGENT_SECRET: ${RUNTIME_AGENT_SECRET:-deployease_local_agent_secret_change_me}
     depends_on:
       postgres:
         condition: service_healthy
@@ -94,6 +183,14 @@ services:
         condition: service_healthy
       backend:
         condition: service_healthy
+      buildkit:
+        condition: service_started
+      runtime-agent:
+        condition: service_started
+    networks:
+      - default
+      - build-net
+      - runtime-net
     mem_limit: 256m
 
   frontend:
@@ -107,8 +204,22 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    networks:
+      - default
     mem_limit: 768m
+
+networks:
+  default:
+  # build-net needs outbound DNS/HTTPS so BuildKit can pull base images (node/python/nginx)
+  # and install npm/pip packages; buildkit has NO access to postgres, redis, runtime-agent, or socket-proxy.
+  build-net:
+  runtime-net:
+    internal: true
+  socket-proxy-net:
+    internal: true
+  proxy-net:
 
 volumes:
   postgres_data:
   registry_data:
+  buildkit_data:

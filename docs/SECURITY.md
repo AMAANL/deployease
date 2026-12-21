@@ -57,6 +57,24 @@ docker run --rm --user 10001:10001 --read-only --cap-drop ALL --security-opt no-
 ```
 Expected result: `fork` prints `[contained] fork blocked after ... children`, and `memory` is terminated by the kernel OOM killer (exit code `137`) without freezing your Mac.
 
+## Privilege-Separated Build & Run (Week 9A)
+
+### Trust boundaries
+- **No `docker.sock` in `backend` or `worker`:** Both services talk to `runtime-agent` over internal `runtime-net` using a shared secret (`X-Agent-Secret`, constant-time `hmac.compare_digest`).
+- **Narrow `runtime-agent` threat model:** Only accepts typed `DeploySpec` (`extra="forbid"`). Rejects non-local images, `..` traversal, privileged ports, absurd CPU/RAM, and unknown options (`privileged`, `volumes`, `network_mode`). Always forces L1 hardening itself.
+- **Read-only `docker-socket-proxy` for Traefik:** Exposes only `CONTAINERS`, `NETWORKS`, `INFO`, and `EVENTS` (`POST=0`, `EXEC=0`, `VOLUMES=0`, `IMAGES=0`).
+- **Single-use WS tickets & log scrubbing:** WebSocket logs use 30s single-use Redis tickets (`?ticket=`) instead of JWTs in query strings (`?token=` is rejected). `ScrubbingLogFilter` strips `Bearer`, query secrets, and `X-Agent-Secret` from logs.
+
+### Relaxed BuildKit settings & residual risks (D12)
+`buildkit` runs `moby/buildkit:v0.18.2-rootless` (NOT `privileged: true`, NO host mounts, isolated on `build-net`, capped at `1536m`). It uses the minimum required to run inside an unprivileged container:
+- `seccomp:unconfined`
+- `apparmor:unconfined`
+- `--oci-worker-no-process-sandbox`
+
+**Residual risk (what is NOT yet protected on macOS):**
+- BuildKit shares the OrbStack Linux VM kernel — a kernel zero-day or malicious build script during `RUN` could attempt container escape inside that VM. Full L2 (gVisor) / L3 (microVM) builder isolation requires Linux `/dev/kvm` and will be evaluated in Week 19.
+- Plain HTTP push to `registry:5000` is allowed **only** inside internal `build-net`.
+
 ## Planned Defense-in-Depth Layers (from BRIEF section 5)
 1. Isolation ladder (L1 hardened container → L2 gVisor → L3 microVM on Linux VM in Week 19).
 2. Sandboxed builds (no Docker socket, no host mounts, no registry creds).

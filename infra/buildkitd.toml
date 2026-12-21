@@ -1,0 +1,11 @@
+# BuildKit configuration for local-only plain HTTP push to registry:5000 on build-net.
+# WARNING: This insecure flag applies ONLY to the internal build-net service name.
+[registry."registry:5000"]
+  http = true
+  insecure = true
+
+[worker.oci]
+  enabled = true
+  # Required for rootless BuildKit running inside an unprivileged container.
+  # Documented as a residual risk in docs/SECURITY.md and docs/DECISIONS.md (D12).
+  noProcessSandbox = true

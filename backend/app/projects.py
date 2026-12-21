@@ -11,7 +11,10 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
+from app.dockerfile_gen import validate_start_command
 from app.models import Project, Quota, User
+from app.providers.agent_runtime import RuntimeAgentClient
+from app.root_dir import normalize_root_directory
 
 projects_router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -27,6 +30,8 @@ class ProjectCreate(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     repo_url: str = Field(min_length=1, max_length=500)
     branch: str = Field(default="main", min_length=1, max_length=100)
+    root_directory: str = Field(default="/", max_length=200)
+    start_command_override: str | None = Field(default=None, max_length=200)
     sleep_policy: Literal["smart", "always-on", "sleep-5m", "sleep-15m"] = "smart"
     isolation_level: Literal["strongest-available", "L1", "L2", "L3"] = "strongest-available"
 
@@ -40,6 +45,8 @@ class ProjectOut(BaseModel):
     slug: str
     repo_url: str
     branch: str
+    root_directory: str = "/"
+    start_command_override: str | None = None
     status: str
     sleep_policy: str
     isolation_level: str
@@ -177,6 +184,25 @@ def create_project(
             detail="Branch name contains invalid characters.",
         )
 
+    try:
+        clean_root_dir = normalize_root_directory(body.root_directory)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    clean_start_cmd: str | None = None
+    if body.start_command_override and body.start_command_override.strip():
+        try:
+            validate_start_command(body.start_command_override)
+            clean_start_cmd = body.start_command_override.strip()
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
     quota = _get_or_create_quota(db, user.id)
     used = db.scalar(
         select(func.count()).select_from(Project).where(Project.owner_id == user.id)
@@ -196,6 +222,8 @@ def create_project(
         slug=_unique_slug(db, user.id, make_slug(body.name)),
         repo_url=clean_repo_url,
         branch=clean_branch,
+        root_directory=clean_root_dir,
+        start_command_override=clean_start_cmd,
         status="not_deployed",
         sleep_policy=body.sleep_policy,
         isolation_level=body.isolation_level,
@@ -227,6 +255,7 @@ def delete_project(
     project = db.get(Project, project_id)
     if project is None or (project.owner_id != user.id and user.role != "admin"):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+    RuntimeAgentClient().remove(project.slug)
     db.delete(project)
     db.commit()
     return {"message": f"Deleted project '{project.name}'."}

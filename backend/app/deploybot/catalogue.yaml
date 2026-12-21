@@ -218,6 +218,16 @@ rules:
       - Push and Redeploy.
     severity: medium
 
+  - id: git-auth-required
+    title: Git repository requires login or was not found
+    pattern: "(could not read Username.*terminal prompts disabled|Authentication failed for)"
+    plain_explanation: The repository is either private or the URL is misspelled. DeployEase only clones public GitHub repositories right now.
+    fix_steps:
+      - Check that the GitHub URL is spelled correctly.
+      - Make sure the repository visibility is set to Public.
+      - Click Redeploy.
+    severity: high
+
   - id: git-clone-failed
     title: Could not clone GitHub repository
     pattern: "(Git clone failed:|Repository not found|Remote branch .* not found)"
@@ -274,3 +284,60 @@ rules:
       - Make sure you use `arm64`-compatible base images and packages on Apple Silicon.
       - Rebuild cleanly without old native binaries committed to git.
     severity: high
+
+  - id: no-dockerfile-low-confidence
+    title: Could not detect app type
+    pattern: "(We could not tell what kind of app this is|We could not tell how to start this Python app)"
+    plain_explanation: DeployEase could not find enough clues (like package.json, requirements.txt, or a Dockerfile) to build your app automatically.
+    fix_steps:
+      - Add a `Dockerfile` at the root directory of your app.
+      - Or set a Start Command Override in your project settings.
+      - Click Redeploy.
+    severity: medium
+
+  - id: root-directory-not-found
+    title: Root directory not found
+    pattern: "(Root directory .* was not found|Root directory escapes the repository)"
+    plain_explanation: The subfolder you entered under "Where is your app inside the repo?" does not exist (or tried to escape the repo).
+    fix_steps:
+      - Check the folder name and capitalization inside your GitHub repo.
+      - Use a relative path without leading `/` or `..` (e.g. `apps/web`).
+      - Update the project and Redeploy.
+    severity: high
+
+  - id: registry-push-failed
+    title: Could not save image to local registry
+    pattern: "(failed to push|Registry push skipped/failed|http: server gave HTTP response to HTTPS client)"
+    plain_explanation: The image finished building, but saving it into the local registry failed.
+    fix_steps:
+      - Check that the `registry` container is running (`docker compose ps`).
+      - Verify `infra/buildkitd.toml` configures plain HTTP for `registry:5000`.
+      - Click Redeploy.
+    severity: high
+
+  - id: builder-unreachable
+    title: Build service unreachable
+    pattern: "(Builder unreachable|failed to connect to.*buildkit|connection refused.*1234)"
+    plain_explanation: The background worker could not reach the isolated BuildKit builder service.
+    fix_steps:
+      - Check that the `buildkit` container is running (`docker compose ps`).
+      - Restart it with `docker compose restart buildkit` and Redeploy.
+    severity: high
+
+  - id: build-context-too-large
+    title: Build context too large
+    pattern: "(Build context .* exceeds \\d+ MB limit)"
+    plain_explanation: The folder sent to the builder exceeded the maximum allowed size.
+    fix_steps:
+      - Set a narrower monorepo root directory.
+      - Remove large committed assets or `node_modules/` from git.
+    severity: medium
+
+  - id: runtime-agent-rejected-spec
+    title: Security policy rejected container spec
+    pattern: "(Runtime agent rejected spec|image must come from the local registry|Runtime agent unreachable)"
+    plain_explanation: The isolated runtime-agent refused to start the container because its settings broke a security rule (or the agent was unreachable).
+    fix_steps:
+      - Make sure the image came from the local registry (`registry:5000/...`).
+      - Check that `runtime-agent` is running (`docker compose ps`) and `RUNTIME_AGENT_SECRET` matches.
+    severity: critical

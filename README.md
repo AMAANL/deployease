@@ -1,44 +1,37 @@
 # DeployEase
 
-A beginner-friendly, security-first app hosting platform (PaaS): paste a GitHub URL, watch live build logs, get a live URL, and understand your app with plain-language status and safe AI help.
+A beginner-friendly, security-first app hosting platform (PaaS): paste a GitHub URL, watch live build logs, get a live URL (`http://<slug>.localtest.me`), and understand your app with plain-language status and safe AI help.
 
-- **Architecture:** [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- **Architecture & Trust Boundaries:** [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- **Security Design & Residual Risks:** [docs/SECURITY.md](./docs/SECURITY.md)
 - **24-Week Roadmap:** [docs/ROADMAP.md](./docs/ROADMAP.md)
-- **Project Brief:** [docs/BRIEF.md](./docs/BRIEF.md)
 - **Current Status / Handoff:** [docs/HANDOFF.md](./docs/HANDOFF.md)
 
-## Quick start (fresh clone)
+## Quick start (fresh clone on Apple Silicon Mac)
 
-1. Install Docker (on an 8 GB Mac, we recommend [OrbStack](https://orbstack.dev/): `brew install --cask orbstack` and open it once).
-2. Clone and enter the repo:
+1. Install & start [OrbStack](https://orbstack.dev/): `brew install --cask orbstack` and open it once.
+2. Clone the repo and enter it:
    ```bash
    git clone https://github.com/AMAANL/deployease.git
    cd deployease
    ```
-3. *(Optional)* Copy the example env file if you want to customize settings:
+3. *(Optional)* Copy `.env.example` to `.env` if you want to customize secrets (`RUNTIME_AGENT_SECRET`, `ENCRYPTION_KEY`, `JWT_SECRET_KEY`). Never commit `.env`.
+4. Start the full privilege-separated stack (runs Alembic migrations automatically; uses ~350 MiB idle RAM):
    ```bash
-   cp .env.example .env
-   ```
-   Never commit `.env` (it is already in `.gitignore`).
-4. Start the stack (Postgres, Redis, FastAPI backend, React frontend — all `arm64`-compatible, capped under ~1.9 GB RAM):
-   ```bash
-   docker compose up --build
+   docker compose up --build -d
    ```
 5. Open in your browser:
-   - **Frontend:** http://localhost:5173
-   - **Backend hello:** http://localhost:8000
+   - **Dashboard:** http://localhost:5173
+   - **API docs:** http://localhost:8000/docs
    - **Health check:** http://localhost:8000/health
-   - **Interactive API docs:** http://localhost:8000/docs
+6. Run the automated end-to-end smoke test (deploys all 5 sample apps, curls `http://<slug>.localtest.me`, and cleans up):
+   ```bash
+   bash scripts/smoke_test.sh
+   ```
 
-## Running checks without Docker
-
-- **Backend lint:** `cd backend && ruff check .`
-- **Backend tests:** `cd backend && pip install -r requirements-dev.txt && pytest -q`
-- **Frontend tests & build:** `cd frontend && npm install && npm run lint && npm test && npm run build`
-- **Secret scan:** `gitleaks detect --source .` (also runs automatically in GitHub Actions)
-
-## Stop the stack
+## Stop & reset
 
 ```bash
-docker compose down
+docker compose down        # keep database & registry data
+docker compose down -v     # wipe local database & registry data (fresh reset)
 ```
