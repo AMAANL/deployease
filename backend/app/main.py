@@ -3,13 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import admin_router, auth_router
 from app.config import CORS_ORIGINS
-from app.db import Base, engine
 from app.deployments import deployments_router
 from app.env_vars import env_vars_router
 from app.projects import projects_router
-
-# Ensure tables exist for quick local dev/tests; production uses Alembic migrations.
-Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="DeployEase API",

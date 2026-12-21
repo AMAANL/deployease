@@ -12,3 +12,4 @@
 | D8 | 2026-12-13 | **Primary research lean: A (prompt-injection-resistant DeployBot)** | Secondary: B (idle ladder). Final lock-in happens in Week 12 after literature review. |
 | D9 | 2026-12-13 | **Secrets hygiene before first commit** | `.gitignore` excludes `.env`/keys; `.env.example` only; `gitleaks` runs in GitHub Actions on every push. |
 | D10 | 2026-12-13 | **Temporary build sandbox limit & CNB arm64 fallback** | Until the full isolated builder (gVisor/microVM) is tested on a Linux VM in Week 19, keep builds restricted to **our own trusted sample apps**. On `arm64`, Dockerfile fallback is used whenever `pack` is missing or lacks an `arm64` builder. |
+| D11 | 2026-12-21 | **Every model change needs a migration in the same commit** | Removed `Base.metadata.create_all()` from app startup; backend runs `alembic upgrade head` on boot and `test_migrations.py` checks schema drift. |

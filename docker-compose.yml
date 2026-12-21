@@ -92,6 +92,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      backend:
+        condition: service_healthy
     mem_limit: 256m
 
   frontend:
