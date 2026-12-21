@@ -14,7 +14,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-deployease} -d ${POSTGRES_DB:-deployease}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-deployease} -d ${POSTGRES_DB:-deployease}" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,11 +23,11 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    command: [ "redis-server", "--save", "", "--appendonly", "no" ]
     ports:
       - "6379:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -43,7 +43,7 @@ services:
     mem_limit: 128m
 
   traefik:
-    image: traefik:v3.2
+    image: traefik:v3.6
     restart: unless-stopped
     command:
       - "--providers.docker=true"
@@ -72,7 +72,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -82,7 +82,7 @@ services:
     build:
       context: ./backend
     restart: unless-stopped
-    command: ["python", "-m", "app.worker"]
+    command: [ "python", "-m", "app.worker" ]
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://deployease:deployease_local_dev@postgres:5432/deployease}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
